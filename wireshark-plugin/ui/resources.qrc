@@ -1,0 +1,8 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource prefix="/">
+    <file alias="fonts/IBMPlexSans-Variable.ttf">../../assets/fonts/IBMPlexSans-Variable.ttf</file>
+    <file alias="fonts/IBMPlexMono-Regular.ttf">../../assets/fonts/IBMPlexMono-Regular.ttf</file>
+    <file>icons/chevron-down.svg</file>
+    <file>icons/check.svg</file>
+</qresource>
+</RCC>

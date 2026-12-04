@@ -1,0 +1,200 @@
+/* Wire Orchestrator Agent — the Wireshark plugin (the part Wireshark loads).
+ *
+ * This is an "epan" plugin written against Wireshark's public plugin interface (plugin_version,
+ * plugin_want_major/minor, plugin_register, plugin_describe; epan/plugin_if.h for the menu).
+ * It links nothing of Qt: when it finds itself inside the Wireshark GUI (Qt is already loaded in
+ * the process), it loads the panel library beside it — wire_orchestrator_ui/ — which adds the
+ * agent's panel to Wireshark's main window. In tshark the plugin stays quiet.
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#include "config.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <wireshark.h>
+#include <epan/packet.h>
+#include <epan/proto.h>
+#include <epan/plugin_if.h>
+#include <wsutil/plugins.h>
+#include <wsutil/filesystem.h>
+
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+
+#ifndef WOA_VERSION
+#define WOA_VERSION "1.0.0"
+#endif
+
+WS_DLL_PUBLIC_DEF const char plugin_version[] = WOA_VERSION;
+WS_DLL_PUBLIC_DEF const int plugin_want_major = WIRESHARK_VERSION_MAJOR;
+WS_DLL_PUBLIC_DEF const int plugin_want_minor = WIRESHARK_VERSION_MINOR;
+
+WS_DLL_PUBLIC void plugin_register(void);
+WS_DLL_PUBLIC uint32_t plugin_describe(void);
+
+static int proto_woa = -1;
+
+/* The panel library's entry points, resolved when it loads. */
+typedef int (*woa_ui_start_fn)(const char *plugin_dir, const char *version);
+typedef void (*woa_ui_menu_fn)(const char *what);
+
+static woa_ui_menu_fn ui_menu = NULL;
+
+/* Where this plugin file lives (Wireshark's personal or global plugin folder). */
+static char *plugin_folder(void)
+{
+#ifdef _WIN32
+    char buf[MAX_PATH];
+    HMODULE h = NULL;
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)&plugin_folder, &h) && GetModuleFileNameA(h, buf, MAX_PATH)) {
+        char *slash = strrchr(buf, '\\');
+        if (slash) {
+            *slash = 0;
+            return g_strdup(buf);
+        }
+    }
+    return NULL;
+#else
+    Dl_info info;
+    if (dladdr((void *)&plugin_folder, &info) && info.dli_fname) {
+        return g_path_get_dirname(info.dli_fname);
+    }
+    return NULL;
+#endif
+}
+
+/* Whether Qt's widgets library is already loaded in this process (the GUI), without loading it. */
+static bool gui_qt_loaded(void)
+{
+#ifdef _WIN32
+    return GetModuleHandleA("Qt6Widgets.dll") != NULL;
+#elif defined(__APPLE__)
+    /* QApplication::exec(), exported by QtWidgets: visible in the whole process when the GUI
+     * links it (tshark doesn't). */
+    if (dlsym(RTLD_DEFAULT, "_ZN12QApplication4execEv")) {
+        return true;
+    }
+    void *h = dlopen("@rpath/QtWidgets.framework/Versions/A/QtWidgets", RTLD_NOLOAD | RTLD_LAZY);
+    if (h) {
+        dlclose(h);
+        return true;
+    }
+    h = dlopen("QtWidgets.framework/Versions/A/QtWidgets", RTLD_NOLOAD | RTLD_LAZY);
+    if (h) {
+        dlclose(h);
+        return true;
+    }
+    return false;
+#else
+    if (dlsym(RTLD_DEFAULT, "_ZN12QApplication4execEv")) {
+        return true;
+    }
+    void *h = dlopen("libQt6Widgets.so.6", RTLD_NOLOAD | RTLD_LAZY);
+    if (h) {
+        dlclose(h);
+        return true;
+    }
+    return false;
+#endif
+}
+
+static void *load_ui(const char *dir)
+{
+#ifdef _WIN32
+    char *path = g_build_filename(dir, "wire_orchestrator_ui", "wire_orchestrator_ui.dll", NULL);
+    HMODULE h = LoadLibraryA(path);
+    g_free(path);
+    return (void *)h;
+#elif defined(__APPLE__)
+    char *path = g_build_filename(dir, "wire_orchestrator_ui", "libwire_orchestrator_ui.dylib", NULL);
+    void *h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    if (!h) {
+        ws_warning("Wire Orchestrator Agent: non riesco a caricare il pannello %s: %s", path, dlerror());
+    }
+    g_free(path);
+    return h;
+#else
+    char *path = g_build_filename(dir, "wire_orchestrator_ui", "libwire_orchestrator_ui.so", NULL);
+    void *h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    if (!h) {
+        ws_warning("Wire Orchestrator Agent: non riesco a caricare il pannello %s: %s", path, dlerror());
+    }
+    g_free(path);
+    return h;
+#endif
+}
+
+static void *ui_symbol(void *lib, const char *name)
+{
+#ifdef _WIN32
+    return (void *)GetProcAddress((HMODULE)lib, name);
+#else
+    return dlsym(lib, name);
+#endif
+}
+
+/* The menu entries (official ext_menubar interface): each hands its action to the panel. */
+static void menu_cb(ext_menubar_gui_type gui_type _U_, void *gui_data _U_, void *user_data)
+{
+    if (ui_menu) {
+        ui_menu((const char *)user_data);
+    }
+}
+
+/* Runs when Wireshark registers its protocols (proto_init), after the plugin was loaded: the
+ * protocol (the menu needs one), then the panel in the GUI. */
+static void register_woa(void)
+{
+    proto_woa = proto_register_protocol("Wire Orchestrator Agent", "WireOrchestrator", "wire_orchestrator");
+
+    if (!gui_qt_loaded()) {
+        /* tshark, rawshark and the other tools: nothing to show. */
+        return;
+    }
+    char *dir = plugin_folder();
+    if (!dir) {
+        return;
+    }
+    void *lib = load_ui(dir);
+    if (lib) {
+        woa_ui_start_fn start = (woa_ui_start_fn)ui_symbol(lib, "woa_ui_start");
+        ui_menu = (woa_ui_menu_fn)ui_symbol(lib, "woa_ui_menu");
+        if (start) {
+            start(dir, WOA_VERSION);
+        }
+    }
+    g_free(dir);
+
+    ext_menu_t *menu = ext_menubar_register_menu(proto_woa, "Wire Orchestrator Agent", true);
+    ext_menubar_add_entry(menu, "Mostra o nascondi il pannello", "Il pannello dell'agente a destra dei pacchetti (⌘J)", menu_cb, (void *)"toggle");
+    ext_menubar_add_entry(menu, "Nuova chat", "Dimentica la conversazione", menu_cb, (void *)"new");
+    ext_menubar_add_entry(menu, "Cronologia comandi", "La conversazione sopra la riga di comando", menu_cb, (void *)"history");
+    ext_menubar_add_separator(menu);
+    ext_menubar_add_entry(menu, "Impostazioni IA…", "Agenti, permessi, Wireshark", menu_cb, (void *)"settings");
+    ext_menubar_add_entry(menu, "Informazioni", "Versione e dove sono i file", menu_cb, (void *)"about");
+}
+
+static void handoff_woa(void)
+{
+    /* Nothing to dissect: the protocol only names the plugin and its menu. */
+}
+
+void plugin_register(void)
+{
+    static proto_plugin plug;
+    plug.register_protoinfo = register_woa;
+    plug.register_handoff = handoff_woa;
+    proto_register_plugin(&plug);
+}
+
+uint32_t plugin_describe(void)
+{
+    return WS_PLUGIN_DESC_DISSECTOR;
+}

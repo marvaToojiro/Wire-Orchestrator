@@ -1,0 +1,46 @@
+[package]
+name = "wire-orchestrator-agent"
+version = "1.0.0"
+edition = "2021"
+description = "Wire Orchestrator Agent: an orchestrator agent for network analysis inside Wireshark (a native plugin with its panel in Wireshark's window) with its Rust core, tools on tshark and a helper program."
+license = "GPL-2.0-or-later"
+default-run = "wire-orchestrator-agent"
+
+# The core (engines, tools on tshark, the kit, the panel's state) as a Rust library and as a
+# static library with a C interface (src/ffi.rs) that the Wireshark plugin links.
+[lib]
+name = "wire_orchestrator_core"
+path = "src/lib.rs"
+crate-type = ["rlib", "staticlib"]
+
+# The helper program: the agent's MCP tool server for installed agents (`mcp`), the agent check
+# (`prova-agente`) and a stand-alone preview window of the panel (`--screenshot`).
+[[bin]]
+name = "wire-orchestrator-agent"
+path = "src/main.rs"
+required-features = ["window"]
+
+[features]
+default = ["window"]
+window = ["dep:egui", "dep:eframe", "dep:image", "dep:winit"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+egui = { version = "0.36", optional = true }
+eframe = { version = "0.36", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"], optional = true }
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+winit = { version = "0.30", optional = true }
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4

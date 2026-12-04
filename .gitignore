@@ -1,0 +1,15 @@
+# Build output
+/target/
+/build/
+/build-*/
+/dist/
+# Qt development files downloaded for the build (see docs/INSTALLAZIONE.md)
+/.qt/
+/aqtinstall.log
+# Local preview screenshots and logs of the helper window
+/shots/
+# Throw-away test output that may show the whole screen
+/checks/wireshark/plugin-after-tools.png
+/checks/wireshark/plugin-ui-tree.json
+*.log
+.DS_Store

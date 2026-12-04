@@ -1,0 +1,56 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  core:
+    name: Rust core and helper (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the core (static library) and the helper
+        run: |
+          cargo build --release --no-default-features
+          cargo build --release
+      - name: Tests
+        run: cargo test --release
+
+  plugin-macos:
+    name: Wireshark plugin (macOS, Wireshark 4.6 headers from Homebrew, Qt 6.9.3)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Wireshark headers and glib
+        run: brew install wireshark glib cmake
+      - name: Qt 6.9.3 (the version Wireshark 4.6 is built with)
+        run: |
+          pip3 install --user aqtinstall
+          python3 -m aqt install-qt mac desktop 6.9.3 --outputdir .qt
+      - name: Core
+        run: cargo build --release --no-default-features
+      - name: Plugin
+        run: |
+          cmake -S wireshark-plugin -B build -DCMAKE_PREFIX_PATH="$PWD/.qt/6.9.3/macos" \
+                -DWIRESHARK_INCLUDE_DIR="$(brew --prefix)/include/wireshark"
+          cmake --build build -j4
+      - name: Load check in tshark
+        run: |
+          P="$HOME/.local/lib/wireshark/plugins/4-6/epan"
+          mkdir -p "$P/wire_orchestrator_ui"
+          cp build/wire_orchestrator.so "$P/"
+          cp build/wire_orchestrator_ui/libwire_orchestrator_ui.dylib "$P/wire_orchestrator_ui/"
+          tshark -G plugins | grep wire_orchestrator
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wire-orchestrator-plugin-macos
+          path: |
+            build/wire_orchestrator.so
+            build/wire_orchestrator_ui/libwire_orchestrator_ui.dylib
