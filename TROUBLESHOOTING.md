@@ -30,7 +30,16 @@ prima il file in `/tmp`.
   4.6): un plugin di un'altra serie viene ignorato.
 - Controlla la cartella: `~/.local/lib/wireshark/plugins/5-0/ui` per la 5.0,
   `…/4-6/epan` per la 4.6. In Wireshark: Aiuto › Informazioni › Plugin.
-- Il pannello si apre anche con ⌘J / Ctrl+J e dal menu Wire Orchestrator Agent.
+- Se vedi la riga di comando in basso ma non il pannello, il pannello è chiuso: clicca la
+  stella a destra nella riga di comando. Si apre anche con ⌘J / Ctrl+J e dal menu Wire
+  Orchestrator Agent.
+
+## Il pannello compare un attimo e poi sparisce
+
+Il pannello è stato chiuso e Wireshark lo ricorda da un avvio all'altro. Per riaprirlo clicca la
+stella a destra nella riga di comando in basso (è colorata quando il pannello è chiuso);
+funzionano anche Cmd+J (Ctrl+J su Linux e Windows) e il menu Wire Orchestrator Agent. Da quando c'è quel pulsante il pannello chiuso non lampeggia più all'avvio, e solo
+tu puoi chiuderlo: se Wireshark lo nasconde per conto suo, torna da solo.
 
 ## Un server di modelli personale non risponde
 

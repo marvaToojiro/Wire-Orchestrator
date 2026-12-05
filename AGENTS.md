@@ -61,7 +61,8 @@ Segui `docs/INSTALLAZIONE.md` per il sistema della persona. In breve: `cmake` co
 plugin contro il Wireshark installato (5.0 o 4.6), `./install.sh` lo copia nella cartella
 personale dei plugin. Wireshark stesso non viene mai modificato. Se mancano CMake o Qt, dillo e
 chiedi prima di installarli. Alla fine la persona riavvia Wireshark e trova il pannello a
-destra dei pacchetti.
+destra dei pacchetti. Dille anche questo: se vede la riga di comando in basso ma non il
+pannello, deve cliccare la stella a destra nella riga di comando (oppure Cmd+J / Ctrl+J).
 
 ## Come si usa, una volta collegato
 

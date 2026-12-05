@@ -129,6 +129,8 @@ jobs:
           grep -q "aperto con il plugin" collega.txt
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"wire_status","arguments":{}}}' '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"wire_stats","arguments":{"kind":"dns"}}}' | target/release/wire-orchestrator-agent mcp | tee status.txt
           grep -q "scenario.pcap" status.txt && grep -q "294" status.txt
+          # Nothing but the person closes the panel: after all this it is still open.
+          grep -q '"agent_open": true' "$WIRE_AGENT_HOME/prefs.json" || { echo "::error::The panel closed by itself"; cat "$WIRE_AGENT_HOME/prefs.json"; exit 1; }
       - name: Archive (the built files, the helper and the install script)
         run: |
           mkdir -p dist/wire_orchestrator_ui

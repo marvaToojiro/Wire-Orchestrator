@@ -113,7 +113,7 @@ if [ -n "$helper" ]; then
 else
   echo "Nota: il programma di aiuto non è compilato («cargo build --release»): gli agenti con chiave e i modelli sul computer funzionano, gli agenti installati no."
 fi
-echo "Riavvia Wireshark: il pannello «Assistente» compare a destra dei pacchetti (menu Wire Orchestrator Agent, ⌘J)."
+echo "Riavvia Wireshark: il pannello «Assistente» compare a destra dei pacchetti. Se non lo vedi, clicca la stella a destra nella riga di comando in basso (oppure ⌘J / Ctrl+J)."
 if [ "$kind" = ui ]; then
   echo "Con Wireshark $(echo "$version" | tr - .) il plugin è caricato solo dalla finestra di Wireshark (cartella «ui»): tshark non lo elenca. Lo trovi in Aiuto › Informazioni su Wireshark › Plugin."
 elif "$tshark" -G plugins 2>&1 | grep -q "$dest/wire_orchestrator.so"; then

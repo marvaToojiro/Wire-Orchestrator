@@ -12,6 +12,7 @@
 #include "woa_style.h"
 
 #include <QApplication>
+#include <QAction>
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QJsonArray>
@@ -87,13 +88,17 @@ private:
         dock_->setTitleBarWidget(empty);
         panel_ = new WoaPanel(send_);
         dock_->setWidget(panel_);
+        // Hidden until the core says whether the person left it open: added visible, a panel
+        // left closed would flash at every start.
+        dock_->hide();
         mw->addDockWidget(Qt::RightDockWidgetArea, dock_);
-        connect(dock_, &QDockWidget::visibilityChanged, this, [this](bool visible) {
-            if (applying_ || !dock_) return;
-            // Closed with the dock's own means (or hidden by Wireshark): tell the core.
-            if (!visible && state_.value("open").toBool() && !dock_->isFloating() && dock_->isHidden()) {
-                send_(QJsonObject{{"cmd", "open"}, {"on", false}});
-            }
+        // Only the person closes the panel: its own buttons, the shortcut, the settings, or
+        // the window's list of panels (this action). A hide that comes from anywhere else
+        // (the window restoring a layout, a profile change) is undone at the next poll and
+        // never saved as «closed».
+        connect(dock_->toggleViewAction(), &QAction::triggered, this, [this](bool on) {
+            send_(QJsonObject{{"cmd", "open"}, {"on", on}});
+            poll();
         });
         dock_->installEventFilter(this);
         line_ = new WoaLine(send_, mw);
@@ -142,14 +147,14 @@ private:
             return;
         }
         state_ = state;
-        applying_ = true;
         bool open = state.value("open").toBool();
-        if (dock_ && dock_->isVisible() != open) {
+        // isHidden, not isVisible: with the window minimised nothing is visible, and the
+        // panel must not be toggled for that.
+        if (dock_ && dock_->isHidden() == open) {
             dock_->setVisible(open);
         }
         panel_->apply(state);
         line_->apply(state);
-        applying_ = false;
         QMainWindow *mw = host_->mainWindow();
         for (const QJsonValue &t : state.value("toasts").toArray()) {
             if (mw && mw->statusBar()) {
@@ -281,7 +286,6 @@ private:
     QPointer<WoaPrefs> prefs_;
     QPointer<QMessageBox> confirm_;
     QJsonObject state_;
-    bool applying_ = false;
     bool polling_ = false;
     int lastWidth_ = 0;
 };

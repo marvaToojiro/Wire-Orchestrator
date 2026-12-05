@@ -6,6 +6,7 @@
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QKeyEvent>
+#include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMainWindow>
@@ -183,6 +184,18 @@ WoaLine::WoaLine(const WoaSend &send, QMainWindow *window) : QToolBar("Wire Orch
     dot_->hide();
     connect(chevron_, &QToolButton::clicked, [this] { send_(QJsonObject{{"cmd", "history"}, {"on", !state_.value("history_open").toBool()}}); });
     h->addWidget(chevron_);
+    // The way back to a closed panel, always in sight: without it only the shortcut reopens it.
+    panel_ = new QToolButton;
+    panel_->setObjectName("woaLineButton");
+    panel_->setFixedSize(22, 22);
+    panel_->setCursor(Qt::PointingHandCursor);
+    panelGlyph_ = new WoaGlyph("sparkle", 20, QColor(CMD_PROMPT));
+    panelGlyph_->setAttribute(Qt::WA_TransparentForMouseEvents);
+    auto *pl = new QHBoxLayout(panel_);
+    pl->setContentsMargins(0, 0, 0, 0);
+    pl->addWidget(panelGlyph_, 0, Qt::AlignCenter);
+    connect(panel_, &QToolButton::clicked, [this] { send_(QJsonObject{{"cmd", "open"}, {"on", !state_.value("open").toBool()}}); });
+    h->addWidget(panel_);
     wh->addWidget(bar_, 6);
     wh->addStretch(1);
     addWidget(wrap);
@@ -405,6 +418,10 @@ void WoaLine::apply(const QJsonObject &state)
     chevGlyph_->setInk(QColor((waiting || unseen) ? CMD_ACCENT : CMD_PROMPT));
     chevron_->setToolTip(open ? "Nascondi la cronologia comandi (Esc)" : "Cronologia comandi: la conversazione con l'agente");
     dot_->setVisible(unseen || waiting);
+    bool shown = state.value("open").toBool();
+    QString key = QKeySequence("Ctrl+J").toString(QKeySequence::NativeText);
+    panel_->setToolTip((shown ? "Nascondi il pannello dell'assistente (" : "Mostra il pannello dell'assistente (") + key + ")");
+    panelGlyph_->setInk(QColor(shown ? CMD_PROMPT : CMD_ACCENT));
     if (open != history_->isVisible()) {
         history_->setVisible(open);
         if (open) {

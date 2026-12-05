@@ -145,6 +145,10 @@ cmake -S wireshark-plugin -B build -DWIRESHARK_INCLUDE_DIR=/opt/homebrew/include
 cmake --build build -j8 && ./install.sh
 ```
 
+Restart Wireshark: the panel is on the right of the packets and the command line at the
+bottom. If you see the command line but not the panel, click the star at the right end of the
+command line (or press ⌘J / Ctrl+J).
+
 ## Wire Orchestrator as MCP
 
 `installa` copies the helper to a stable place and prints its absolute path;

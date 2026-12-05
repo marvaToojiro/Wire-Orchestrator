@@ -307,3 +307,24 @@ install …` (Gemini CLI non è installato qui); il pannello su Windows (non c'�
 compili il plugin su Windows); una cattura dal vivo su Ubuntu, dove lo stesso profilo potrebbe
 limitare anche dove `dumpcap` scrive.
 
+### Pannello che sparisce all'avvio (dopo il rilascio 1.0.0)
+
+Segnalato su un'installazione vera: il pannello compariva per mezzo secondo e spariva, la riga
+di comando restava. Nelle impostazioni del programma c'era `agent_open: false`: il pannello era
+stato salvato come chiuso, e a ogni avvio veniva aggiunto visibile e nascosto un quarto di
+secondo dopo. Per riaprirlo c'erano solo Cmd+J e una voce del menu: niente in vista nella finestra.
+
+Correzione: il pannello nasce nascosto e si mostra solo se era aperto; la riga di comando ha
+un pulsante che lo mostra e lo nasconde; il pannello viene segnato «chiuso» solo da un gesto
+della persona (i suoi pulsanti, la scorciatoia, le impostazioni, l'elenco dei pannelli della
+finestra), non più da qualunque momento in cui Wireshark lo nasconde.
+
+Provato su macOS con Wireshark 5.0 in un profilo usa e getta: avvio con il pannello chiuso
+(resta chiuso, senza lampo), pulsante (il pannello si apre e `agent_open` torna `true`),
+uscita normale e riavvio (resta aperto). Il flusso su Fedora controlla ora che dopo la prova
+nella finestra il pannello risulti ancora aperto.
+
+Non trovato: che cosa l'avesse chiuso la prima volta. In quattro primi avvii di prova, anche
+con una copia delle impostazioni vere di Wireshark, non si è mai chiuso da solo. Non provato:
+Cmd+J in questa occasione (la finestra di prova era in secondo piano) e il pulsante nuovo su
+Linux e Windows.

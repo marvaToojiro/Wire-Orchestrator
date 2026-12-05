@@ -103,6 +103,7 @@ e, con la 4.6, controlla che `tshark -G plugins` elenchi `wire_orchestrator` (co
 vede in Aiuto › Informazioni su Wireshark › Plugin). Riavvia Wireshark: compare
 il menu **Wire Orchestrator Agent** (Mostra o nascondi il pannello, Nuova chat, Cronologia comandi,
 Impostazioni IA…, Informazioni), il pannello «Assistente» a destra (⌘J) e la riga `>_` in basso.
+Se vedi la riga ma non il pannello, clicca la stella a destra nella riga di comando.
 
 Per una prova senza toccare il proprio profilo: `./install.sh --dest /tmp/prova/.local/lib/wireshark/plugins/4-6/epan`
 e `HOME=/tmp/prova /Applications/Wireshark.app/Contents/MacOS/Wireshark` (è quello che fa

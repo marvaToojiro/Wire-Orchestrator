@@ -26,7 +26,8 @@ della serie installata.
    di aiuto nella cartella personale dei plugin: `~/.local/lib/wireshark/plugins/5-0/ui` per
    Wireshark 5.0, `…/4-6/epan` per la 4.6 (dove controlla anche che tshark lo riconosca). Niente viene toccato dentro Wireshark.app.
 3. Riavvia Wireshark: compare il menu **Wire Orchestrator Agent**, il pannello «Assistente» a
-   destra (⌘J) e la riga `>_` in basso. Per toglierlo: `./install.sh --rimuovi`.
+   destra e la riga `>_` in basso. Se il pannello non si vede, clicca la stella a destra nella
+   riga di comando (oppure ⌘J). Per toglierlo: `./install.sh --rimuovi`.
 
 Una copia scaricata da GitHub non contiene i file compilati: prima va costruita come spiegato
 sotto o in `docs/INSTALLAZIONE.md`.
@@ -38,7 +39,8 @@ possono chiedere conferma al primo avvio.
 
 ## Che cosa fa
 
-- **Pannello «Assistente»** a destra dei pacchetti (⌘J / Ctrl+J): scegli l'agente, Connetti,
+- **Pannello «Assistente»** a destra dei pacchetti (si mostra e si nasconde con la stella nella riga
+  di comando, o con ⌘J / Ctrl+J): scegli l'agente, Connetti,
   scrivi; l'agente usa 21 strumenti (`wire_status`, `wire_filter`, `wire_packets`, `wire_packet`,
   `wire_follow_stream`, `wire_conversations`, `wire_endpoints`, `wire_protocol_hierarchy`,
   `wire_expert_info`, `wire_names`, `wire_io`, `wire_fields`, `wire_stats`, `wire_skill`, `wire_mark`, `wire_capture_start/stop`,

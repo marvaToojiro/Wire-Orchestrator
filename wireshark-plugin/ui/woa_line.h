@@ -58,6 +58,8 @@ private:
     QToolButton *stop_ = nullptr;
     QToolButton *chevron_ = nullptr;
     WoaGlyph *chevGlyph_ = nullptr;
+    QToolButton *panel_ = nullptr;
+    WoaGlyph *panelGlyph_ = nullptr;
     QLabel *dot_ = nullptr;
     QFrame *sugg_ = nullptr;
     QVBoxLayout *suggLayout_ = nullptr;
