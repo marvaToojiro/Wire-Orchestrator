@@ -258,12 +258,81 @@ fn run_within(mut cmd: Command, name: &str, limit: std::time::Duration, max_out:
     }
 }
 
+/// The private copies of captures a confined tshark could not read where they are: the file,
+/// its size and date when copied, and the copy.
+type Copies = std::sync::Mutex<Vec<(PathBuf, u64, Option<std::time::SystemTime>, PathBuf)>>;
+static COPIES: Copies = std::sync::Mutex::new(Vec::new());
+
+fn stamp(file: &Path) -> Option<(u64, Option<std::time::SystemTime>)> {
+    let m = std::fs::metadata(file).ok()?;
+    Some((m.len(), m.modified().ok()))
+}
+
+/// The copy made earlier of this file, if the file has not changed since.
+fn known_copy(file: &Path) -> Option<PathBuf> {
+    let (len, date) = stamp(file)?;
+    let list = COPIES.lock().unwrap_or_else(|e| e.into_inner());
+    list.iter().find(|c| c.0 == file && c.1 == len && c.2 == date && c.3.is_file()).map(|c| c.3.clone())
+}
+
+/// Copy a capture into a folder of the temporary directory that only this user can enter,
+/// replacing the copy of an older version of the same file.
+fn private_copy(file: &Path) -> Result<PathBuf, String> {
+    let (len, date) = stamp(file).ok_or("file illeggibile")?;
+    let dir = std::env::temp_dir().join(format!("wire-orchestrator-agent-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).map_err(|e| e.to_string())?;
+    }
+    let mut list = COPIES.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(i) = list.iter().position(|c| c.0 == file) {
+        let _ = std::fs::remove_file(&list[i].3);
+        list.remove(i);
+    }
+    let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("pcapng");
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+    let copy = dir.join(format!("copia-{}.{ext}", NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+    std::fs::copy(file, &copy).map_err(|e| e.to_string())?;
+    list.push((file.to_owned(), len, date, copy.clone()));
+    Ok(copy)
+}
+
 impl Tools {
     pub fn run(&self, args: &[std::ffi::OsString]) -> Result<Output, String> {
+        // A capture this tshark was already refused: its private copy is read straight away.
+        let mut args = args.to_vec();
+        let asked = Self::file_arg(&args).map(|i| (i, PathBuf::from(&args[i])));
+        if let Some((i, file)) = &asked {
+            if let Some(copy) = known_copy(file) {
+                args[*i] = copy.into();
+            }
+        }
+        let out = self.run_once(&args)?;
+        // Some systems confine tshark (Ubuntu's AppArmor profile lets it read only temporary
+        // folders): a file this program can read and tshark cannot is read from a private copy.
+        if let Some((i, file)) = asked {
+            if !out.ok && out.stderr.contains("permission to read the file") && std::fs::File::open(&file).is_ok() && args[i] == file.as_os_str() {
+                if let Ok(copy) = private_copy(&file) {
+                    args[i] = copy.into();
+                    return self.run_once(&args);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    fn run_once(&self, args: &[std::ffi::OsString]) -> Result<Output, String> {
         let mut cmd = Command::new(&self.tshark);
         cmd.args(args);
         let (stdout, stderr, ok) = run_limited(cmd, "tshark")?;
         Ok(Output { stdout: String::from_utf8_lossy(&stdout).into_owned(), stderr: clean_stderr(&String::from_utf8_lossy(&stderr)), ok })
+    }
+
+    /// Where the capture to read is among the arguments (`-r <file>`).
+    fn file_arg(args: &[std::ffi::OsString]) -> Option<usize> {
+        args.iter().position(|a| a == "-r").map(|i| i + 1).filter(|&i| i < args.len())
     }
 
     fn args<'a>(parts: impl IntoIterator<Item = &'a str>) -> Vec<std::ffi::OsString> {
@@ -888,6 +957,32 @@ fn parse_pdml(xml: &str) -> (Vec<TreeLine>, Vec<Expert>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A capture a confined tshark cannot read where it is gets one private copy, used again
+    /// until the file changes.
+    #[test]
+    fn a_capture_tshark_cannot_reach_is_read_from_a_private_copy() {
+        let file = std::env::temp_dir().join(format!("woa-confined-{}.pcap", std::process::id()));
+        std::fs::write(&file, b"first").unwrap();
+        assert!(known_copy(&file).is_none());
+        let copy = private_copy(&file).unwrap();
+        assert_eq!(std::fs::read(&copy).unwrap(), b"first");
+        assert_eq!(known_copy(&file), Some(copy.clone()));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(copy.parent().unwrap()).unwrap().permissions().mode() & 0o777, 0o700);
+        }
+        // The file changed: the old copy is no longer the file, and a new one replaces it.
+        std::fs::write(&file, b"second, longer").unwrap();
+        assert!(known_copy(&file).is_none());
+        let again = private_copy(&file).unwrap();
+        assert!(!copy.exists() && std::fs::read(&again).unwrap() == b"second, longer");
+        let args = Tools::args(["-r", "x.pcap", "-T", "fields"]);
+        assert_eq!(Tools::file_arg(&args), Some(1));
+        let _ = std::fs::remove_file(&file);
+        let _ = std::fs::remove_file(&again);
+    }
 
     #[test]
     fn a_program_that_never_ends_is_stopped() {

@@ -285,11 +285,21 @@ Dopo il caricamento, `build.yml` su GitHub Actions passa in tutti e cinque i lav
 prove su macOS, Ubuntu e Windows; plugin compilato e riconosciuto da `tshark` su macOS e su
 Fedora 43. Il primo giro ha fatto emergere e correggere: i fine riga CR LF su Windows, che
 rompevano le skill incorporate (`.gitattributes`); `dladdr` senza `_GNU_SOURCE`, che impediva la
-compilazione del plugin su Linux; prove che davano per scontato `tshark`. Sul lavoro Ubuntu
-`tshark` non è installato (quello del server rifiuta di leggere i file della cartella di
-lavoro, causa non indagata): lì le prove che lo richiedono vengono saltate.
+compilazione del plugin su Linux; prove che davano per scontato `tshark`.
 
-Non provato: `release.yml` (parte solo con un'etichetta `v*`); `/plugin install wire --marketplace …` e `gemini extensions install …`
-dall'indirizzo vero; il repository usato come plugin richiede il programma nel `PATH`
-(`TROUBLESHOOTING.md`).
+Prove fatte dopo il caricamento:
+
+| Prova | Esito |
+|---|---|
+| Pannello dentro la finestra di Wireshark su Linux (Fedora 43, Wireshark 4.6.9, schermo virtuale Xvfb, nel lavoro `plugin-linux`) | Wireshark apre `tests/scenario.pcap` con il plugin, il nucleo scrive la porta locale, `collega` risponde «aperto con il plugin, risponde» e `wire_status` e `wire_stats` arrivano dalla finestra: 294 pacchetti, 41 flussi TCP, 36 UDP. Nessuno ha guardato lo schermo: aspetto e clic non sono provati |
+| Prova generale di `release.yml` (avviata su un ramo, senza creare un rilascio) | compila il programma di aiuto su macOS arm64, Linux x86_64 e Windows x86_64; ogni archivio viene riaperto, il programma dice la versione e risponde come server MCP |
+| `claude plugin marketplace add marvaToojiro/Wire-Orchestrator` e `claude plugin install wire@wire-orchestrator-agent` in una cartella di Claude Code usa e getta | marketplace aggiunto dall'indirizzo vero, plugin installato e attivo: 34 skill, 6 sub agent, 4 comandi, dichiarazione del server `wire` |
+| `tshark` su Ubuntu 26.04 che rifiuta i file («You don't have permission to read the file») | causa trovata: Ubuntu confina `tshark` con un profilo AppArmor che gli lascia leggere solo le cartelle temporanee; in `/tmp` lo stesso file si legge, nella cartella personale no, nemmeno da root. Rimedio nel programma (`src/tshark.rs`): una cattura che il programma può leggere e `tshark` no viene letta da una copia privata nella cartella temporanea (cartella 0700), rifatta solo se il file cambia. Prova automatica `a_capture_tshark_cannot_reach_is_read_from_a_private_copy`; sul lavoro Ubuntu di GitHub le prove con `tshark` passano attraverso questa copia |
+
+Non provato: il passo di `release.yml` che allega gli archivi a un rilascio (parte solo con
+un'etichetta `v*`); una sessione di Claude Code che avvia il server del plugin installato dal
+marketplace (serve l'accesso all'account e il programma nel `PATH`); `gemini extensions
+install …` (Gemini CLI non è installato qui); il pannello su Windows (non c'è un lavoro che
+compili il plugin su Windows); una cattura dal vivo su Ubuntu, dove lo stesso profilo potrebbe
+limitare anche dove `dumpcap` scrive.
 

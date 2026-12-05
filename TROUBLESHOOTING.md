@@ -17,6 +17,13 @@ operativo e l'agente che usi. Non allegare catture con dati di altre persone.
 Gli strumenti leggono le catture con il `tshark` di Wireshark. Installa Wireshark, oppure
 indica il percorso in Preferenze › Assistente › Wireshark.
 
+## Ubuntu: «You don't have permission to read the file»
+
+Ubuntu confina `tshark` con un profilo AppArmor che gli lascia leggere solo le cartelle
+temporanee. Il programma se ne accorge e legge la cattura da una copia privata in `/tmp`
+(cartella accessibile solo al tuo utente): non devi fare niente. Se usi `tshark` a mano, copia
+prima il file in `/tmp`.
+
 ## Il pannello non compare in Wireshark
 
 - Il plugin va costruito con le intestazioni della stessa serie di Wireshark che usi (5.0 o
