@@ -15,6 +15,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+/* dladdr and Dl_info are GNU extensions in glibc: asked for before any header is read. */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include "config.h"
 
 #include <stdio.h>
