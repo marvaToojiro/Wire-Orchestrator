@@ -104,12 +104,14 @@ jobs:
           cmake --build build -j4
       - name: Load check in tshark
         run: |
-          export HOME="$PWD/ci-home"
-          P="$HOME/.local/lib/wireshark/plugins/4-6/epan"
+          # The container runs as root, and Wireshark does not load personal plugins for root:
+          # here the plugin goes into the global folder, only for this check.
+          P="$(tshark -G folders 2>/dev/null | awk -F'\t' '/^Global Plugins:/{print $2}')/epan"
+          echo "Plugin folder: $P"
           mkdir -p "$P/wire_orchestrator_ui"
           cp build/wire_orchestrator.so "$P/"
           cp build/wire_orchestrator_ui/libwire_orchestrator_ui.so "$P/wire_orchestrator_ui/"
-          tshark -G plugins | grep wire_orchestrator
+          tshark -G plugins 2>/dev/null | grep wire_orchestrator
       - name: Archive (the built files, the helper and the install script)
         run: |
           mkdir -p dist/wire_orchestrator_ui
