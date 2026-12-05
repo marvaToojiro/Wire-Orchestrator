@@ -31,7 +31,7 @@ if(APPLE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0")
 endif()
 
-set(WOA_VERSION "1.0.0")
+set(WOA_VERSION "1.0.1")
 
 # ---- Wireshark's headers and version ----
 # Either an installed Wireshark's headers (-DWIRESHARK_INCLUDE_DIR=<folder with ws_version.h>) or,

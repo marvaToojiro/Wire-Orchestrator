@@ -25,7 +25,7 @@
 #include <QTimer>
 
 #ifndef WOA_VERSION
-#define WOA_VERSION "1.0.0"
+#define WOA_VERSION "1.0.1"
 #endif
 
 namespace {

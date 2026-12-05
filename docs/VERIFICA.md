@@ -328,3 +328,7 @@ Non trovato: che cosa l'avesse chiuso la prima volta. In quattro primi avvii di 
 con una copia delle impostazioni vere di Wireshark, non si è mai chiuso da solo. Non provato:
 Cmd+J in questa occasione (la finestra di prova era in secondo piano) e il pulsante nuovo su
 Linux e Windows.
+
+Rilascio `v1.0.1`: porta questa correzione. Gli archivi del rilascio contengono solo il
+programma di aiuto e i documenti; il plugin del pannello si compila sempre dal codice, quindi
+la correzione arriva a chi compila da `main` o dal codice della `v1.0.1`.

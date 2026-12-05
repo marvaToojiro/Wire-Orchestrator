@@ -1,6 +1,6 @@
 [package]
 name = "wire-orchestrator-agent"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "Wire Orchestrator Agent: an orchestrator agent for network analysis inside Wireshark (a native plugin with its panel in Wireshark's window) with its Rust core, tools on tshark and a helper program."
 license = "GPL-2.0-or-later"
