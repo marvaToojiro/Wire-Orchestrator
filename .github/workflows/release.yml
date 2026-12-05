@@ -2,9 +2,13 @@ name: release
 
 # On a version tag: build the helper program (the MCP server, `installa`, `collega`) for the
 # three systems and attach it to the release, for people who have no Rust.
+# Started by hand (Actions > release > Run workflow) it builds the same archives and keeps them
+# as artifacts of the run, without touching any release: a rehearsal.
 on:
   push:
     tags: ["v*"]
+    branches: ["prove-ci"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -31,7 +35,20 @@ jobs:
           mkdir dist
           cp "target/release/${{ matrix.exe }}" LICENSE THIRD-PARTY.md README.md AGENTS.md dist/
           tar -C dist -czf "wire-orchestrator-agent-${{ matrix.name }}.tar.gz" .
+      - name: The archive starts and answers
+        shell: bash
+        run: |
+          mkdir try && tar -C try -xzf "wire-orchestrator-agent-${{ matrix.name }}.tar.gz"
+          "try/${{ matrix.exe }}" --version
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | "try/${{ matrix.exe }}" mcp | grep -c wire_status
       - name: Attach to the release
+        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
           files: wire-orchestrator-agent-${{ matrix.name }}.tar.gz
+      - name: Keep as an artifact of the run (rehearsal)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wire-orchestrator-agent-${{ matrix.name }}
+          path: wire-orchestrator-agent-${{ matrix.name }}.tar.gz

@@ -112,6 +112,20 @@ jobs:
           cp build/wire_orchestrator.so "$P/"
           cp build/wire_orchestrator_ui/libwire_orchestrator_ui.so "$P/wire_orchestrator_ui/"
           tshark -G plugins 2>/dev/null | grep wire_orchestrator
+      # The real window, on a virtual screen: Wireshark opens a capture with the plugin loaded,
+      # the panel's core writes its local port, and the helper drives the window through it.
+      - name: The panel inside the Wireshark window (virtual screen)
+        run: |
+          dnf install -y wireshark xorg-x11-server-Xvfb
+          export WIRE_AGENT_HOME="$PWD/ci-agent"
+          xvfb-run -a wireshark "$PWD/tests/scenario.pcap" > wireshark.log 2>&1 &
+          for i in $(seq 90); do [ -s "$WIRE_AGENT_HOME/window.port" ] && break; sleep 1; done
+          test -s "$WIRE_AGENT_HOME/window.port" || { echo "::error::The panel did not start inside Wireshark"; tail -30 wireshark.log; exit 1; }
+          sleep 5
+          target/release/wire-orchestrator-agent collega claude | tee collega.txt
+          grep -q "aperto con il plugin" collega.txt
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"wire_status","arguments":{}}}' '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"wire_stats","arguments":{"kind":"dns"}}}' | target/release/wire-orchestrator-agent mcp | tee status.txt
+          grep -q "scenario.pcap" status.txt && grep -q "294" status.txt
       - name: Archive (the built files, the helper and the install script)
         run: |
           mkdir -p dist/wire_orchestrator_ui
