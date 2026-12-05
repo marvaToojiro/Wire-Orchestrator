@@ -1,8 +1,7 @@
 # Meccaniche di Wire Orchestrator Agent
 
 Valori che governano il comportamento e l'aspetto, con il punto del codice che li fissa;
-«Wireshark» = intestazioni e prove su Wireshark 4.6.10. La stessa tabella, leggibile da programma,
-è in `mechanics.json`.
+«Wireshark» = intestazioni e prove su Wireshark 5.0.0 e 4.6.10.
 
 ## Pannello
 
@@ -23,19 +22,27 @@ Valori che governano il comportamento e l'aspetto, con il punto del codice che l
 
 | Meccanica | Valore | Fonte |
 |---|---|---|
-| Strumenti | 18 `wire_*` + `squadra` + `piano` | `src/tools.rs`, `src/kit.rs` |
-| Sotto agenti | 6 di sola lettura, con i 10 strumenti di lettura | `src/tools.rs`, `src/kit.rs` |
+| Strumenti | 21 `wire_*` + `squadra` + `piano` | `src/tools.rs`, `src/kit.rs` |
+| Sotto agenti | 6 di sola lettura, con i 13 strumenti di lettura | `src/tools.rs`, `src/kit.rs` |
+| Skill | 34, file `skills/<nome>/SKILL.md` incorporati alla compilazione; nelle istruzioni solo l'elenco, il testo con `wire_skill` | `build.rs`, `src/kit.rs` |
+| `wire_fields` | da 1 a 8 campi, predefinito 100 righe, massimo 1000; `group` conta le combinazioni | `src/tools.rs` |
+| `wire_stats` | 22 statistiche di tshark, elenco chiuso | `src/tools.rs` (`STATS`) |
+| Filtri di `wire_packets`, `wire_fields`, `wire_io` | tshark in due passate (`-2`), come la finestra di Wireshark | `src/tshark.rs` |
+| Server MCP | strumenti, skill come risorse `wire://skill/<nome>`, comandi come prompt; da solo se Wireshark è chiuso | `src/bridge.rs` |
 | `wire_packets` | predefinito 60 righe, massimo 500 | `src/tools.rs`, `src/kit.rs` |
 | `wire_follow_stream` | massimo 16 000 byte predefinito | `src/tools.rs`, `src/kit.rs` |
 | `wire_wait` | al massimo 60 s | `src/tools.rs`, `src/kit.rs` |
 | Campi letti da tshark | `-T fields` con separatori `\u{1f}`/`\u{1e}`; albero con `-T pdml`; byte con `-T json -x` | Wireshark: `tshark -G`/man |
-| Oscuramento | Authorization, Cookie, Set-Cookie, password/passwd/pwd/token/secret nei form e nei JSON | scelta di sicurezza (redact.rs) |
+| Oscuramento | Authorization, Cookie, Set-Cookie, righe PASS/AUTH/LOGIN, chiavi password/passwd/pwd/secret/token/api_key (anche dentro un nome) in form, JSON e indirizzi | scelta di sicurezza (`src/redact.rs`) |
+| Delimitazione dei dati | uscita di `wire_packet` e `wire_follow_stream` tra «⟦dati dai pacchetti⟧» e «⟦fine dei dati⟧» | scelta di sicurezza (`src/tools.rs`) |
+| Tempo massimo di tshark, dumpcap, editcap | 180 s (`WIRE_TSHARK_TIMEOUT_S`), uscita fino a 512 MB | `src/tshark.rs` |
+| Porta locale | 127.0.0.1, segreto di sessione in `window.port` (0600); approvazione dal pannello entro 100 s | `src/bridge.rs`, `src/state.rs` |
 
 ## Wireshark (plugin)
 
 | Meccanica | Valore | Fonte |
 |---|---|---|
-| Serie di Wireshark | 4.6 (`plugin_want_major/minor` dalle intestazioni), cartella `4-6/epan` | Wireshark `ws_version.h`, `tshark -G folders` |
+| Serie di Wireshark | 5.0 (plugin «UI», `uiqt_register_plugin`, cartella `5-0/ui`) e 4.6 (plugin «epan», cartella `4-6/epan`); `plugin_want_major/minor` dalle intestazioni | Wireshark `ws_version.h`, `tshark -G folders` |
 | Tipo di plugin | dissettore (`WS_PLUGIN_DESC_DISSECTOR`), protocollo `wire_orchestrator` | Wireshark `wsutil/plugins.h`, verificato con `tshark -G plugins` |
 | Riconoscimento della GUI | `dlsym(RTLD_DEFAULT, "_ZN12QApplication4execEv")` (macOS/Linux), `GetModuleHandle("Qt6Widgets.dll")` (Windows) | scelta; verificato: tshark tace, la GUI carica il pannello |
 | Qt del pannello | 6.9.3, quello dentro Wireshark.app (`@executable_path/../Frameworks`) | Wireshark `otool -L Wireshark` |

@@ -1,0 +1,11 @@
+{
+  "name": "wire",
+  "displayName": "Wire Orchestrator Agent",
+  "version": "1.0.0",
+  "description": "Collega la sessione a Wireshark: strumenti wire_* per catturare, filtrare e leggere i pacchetti, skill di analisi delle catture, comandi e sub agent di sola lettura.",
+  "author": { "name": "Wire Orchestrator Agent" },
+  "homepage": "https://github.com/marvaToojiro/Wire-Orchestrator",
+  "repository": "https://github.com/marvaToojiro/Wire-Orchestrator",
+  "license": "GPL-2.0-or-later",
+  "keywords": ["wireshark", "tshark", "pcap", "network", "mcp"]
+}

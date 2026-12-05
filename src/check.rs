@@ -29,6 +29,15 @@ pub fn check_main(args: &[String]) -> i32 {
             "--url" => url = it.next().cloned().unwrap_or_default(),
             "--modello" => model = it.next().cloned().unwrap_or_default(),
             "--protocollo" => protocol = it.next().cloned().unwrap_or_default(),
+            "-h" | "--help" => {
+                println!("Uso: wire-orchestrator-agent prova-agente [--agente api:<id>|acp:claude|codex|opencode|gemini] [--url URL --modello M [--protocollo openai|anthropic]] [--file cattura] [--permessi ask|wire|all] [messaggio]");
+                return 0;
+            }
+            // An unknown option is a typing mistake, never a message for the agent.
+            w if w.starts_with("--") => {
+                eprintln!("Opzione sconosciuta: {w}. Con --help vedi quelle che esistono.");
+                return 2;
+            }
             w => words.push(w.to_owned()),
         }
     }
@@ -71,7 +80,7 @@ pub fn check_main(args: &[String]) -> i32 {
         let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("wire-orchestrator-agent"));
         let cwd = std::env::temp_dir().join("wire-orchestrator-prova");
         let _ = std::fs::create_dir_all(&cwd);
-        let mcp = acp::mcp_stdio("wire", &exe, &["mcp"], &[("WIRE_AGENT_PORT_FILE", port_file.display().to_string())]);
+        let mcp = acp::mcp_stdio("wire", &exe, &["mcp"], &[("WIRE_AGENT_PORT_FILE", port_file.display().to_string()), ("WIRE_AGENT_SESSION", sh.session.clone())]);
         let (mcp, meta, instructions) = dock::session_kit(kind, mcp);
         println!("» squadra: {} sub agent{}", crate::kit::AGENTS.len(), if meta.is_some() { " (caricati come sub agent veri)" } else { " (come ruoli nelle istruzioni)" });
         println!("» {} · permessi: {}", kind.title, perms.label());

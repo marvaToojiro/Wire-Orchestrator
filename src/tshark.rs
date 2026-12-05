@@ -125,6 +125,12 @@ fn candidates(name: &str) -> Vec<PathBuf> {
     if let Some(p) = std::env::var_os("WIRE_TSHARK_DIR").filter(|p| !p.is_empty()) {
         v.push(PathBuf::from(p).join(exe(name)));
     }
+    // Inside Wireshark the tools beside Wireshark itself come first: they are the same version
+    // as the window, so what the agent reads matches what the person sees (a different tshark
+    // earlier in PATH may be another series).
+    if let Some(d) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
+        v.push(d.join(exe(name)));
+    }
     if let Some(path) = std::env::var_os("PATH") {
         for d in std::env::split_paths(&path) {
             v.push(d.join(exe(name)));
@@ -188,10 +194,76 @@ pub struct Output {
     pub ok: bool,
 }
 
+/// How long one run of tshark, editcap or dftest may take (WIRE_TSHARK_TIMEOUT_S, default 180 s)
+/// and how much it may write (512 MB): past either it is stopped, so a huge capture or a stuck
+/// program can't hold the agent's turn (or the memory) for ever.
+pub fn run_limits() -> (std::time::Duration, u64) {
+    let secs = std::env::var("WIRE_TSHARK_TIMEOUT_S").ok().and_then(|s| s.trim().parse::<u64>().ok()).filter(|s| *s > 0).unwrap_or(180);
+    (std::time::Duration::from_secs(secs), 512 * 1024 * 1024)
+}
+
+/// Run a program to its end within the limits: (stdout, stderr, success), or why it was stopped.
+pub fn run_limited(cmd: Command, name: &str) -> Result<(Vec<u8>, Vec<u8>, bool), String> {
+    let (limit, max_out) = run_limits();
+    run_within(cmd, name, limit, max_out)
+}
+
+fn run_within(mut cmd: Command, name: &str, limit: std::time::Duration, max_out: u64) -> Result<(Vec<u8>, Vec<u8>, bool), String> {
+    use std::io::Read;
+    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("{name} non parte: {e}"))?;
+    let (mut o, mut e) = (child.stdout.take(), child.stderr.take());
+    let over = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let over2 = over.clone();
+    let out = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(r) = o.as_mut() {
+            let _ = r.take(max_out + 1).read_to_end(&mut buf);
+        }
+        let full = buf.len() as u64 > max_out;
+        over2.store(full, std::sync::atomic::Ordering::SeqCst);
+        (buf, full)
+    });
+    let err = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(r) = e.as_mut() {
+            let _ = r.take(1024 * 1024).read_to_end(&mut buf);
+        }
+        buf
+    });
+    let started = std::time::Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(s)) => break Some(s),
+            // Too much output, or too long: stop it (nobody reads its pipe any more).
+            Ok(None) if over.load(std::sync::atomic::Ordering::SeqCst) || started.elapsed() >= limit => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break None;
+            }
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(20)),
+            Err(e) => {
+                let _ = child.kill();
+                return Err(format!("{name}: {e}"));
+            }
+        }
+    };
+    let (stdout, full) = out.join().unwrap_or_default();
+    let stderr = err.join().unwrap_or_default();
+    if full {
+        return Err(format!("{name} ha prodotto più di {} MB: la cattura è troppo grande per questa operazione. Restringi con un filtro o un intervallo di pacchetti.", max_out / (1024 * 1024)));
+    }
+    match status {
+        Some(s) => Ok((stdout, stderr, s.success())),
+        None => Err(format!("{name} non ha finito entro {} s ed è stato fermato: la cattura è troppo grande per questa operazione. Restringi con un filtro, o alza il limite con WIRE_TSHARK_TIMEOUT_S.", limit.as_secs())),
+    }
+}
+
 impl Tools {
     pub fn run(&self, args: &[std::ffi::OsString]) -> Result<Output, String> {
-        let out = Command::new(&self.tshark).args(args).stdin(Stdio::null()).output().map_err(|e| format!("tshark non parte: {e}"))?;
-        Ok(Output { stdout: String::from_utf8_lossy(&out.stdout).into_owned(), stderr: clean_stderr(&String::from_utf8_lossy(&out.stderr)), ok: out.status.success() })
+        let mut cmd = Command::new(&self.tshark);
+        cmd.args(args);
+        let (stdout, stderr, ok) = run_limited(cmd, "tshark")?;
+        Ok(Output { stdout: String::from_utf8_lossy(&stdout).into_owned(), stderr: clean_stderr(&String::from_utf8_lossy(&stderr)), ok })
     }
 
     fn args<'a>(parts: impl IntoIterator<Item = &'a str>) -> Vec<std::ffi::OsString> {
@@ -247,7 +319,9 @@ impl Tools {
     pub fn filter_numbers(&self, file: &Path, filter: &str) -> Result<Vec<u32>, String> {
         let mut a = Self::args(["-r"]);
         a.push(file.as_os_str().to_owned());
-        a.extend(Self::args(["-Y", filter, "-T", "fields", "-e", "frame.number"]));
+        // Two passes, like Wireshark's window: fields that point forward (dns.response_in,
+        // http.response_in…) are known only after the whole file was read once.
+        a.extend(Self::args(["-2", "-Y", filter, "-T", "fields", "-e", "frame.number"]));
         let out = self.run(&a)?;
         if !out.ok && out.stdout.trim().is_empty() && !out.stderr.is_empty() {
             return Err(filter_error(&out.stderr));
@@ -258,12 +332,14 @@ impl Tools {
     /// Whether a display filter is well formed (with dftest when it's there).
     pub fn validate_filter(&self, filter: &str) -> Result<(), String> {
         let Some(dftest) = &self.dftest else { return Ok(()) };
-        let out = Command::new(dftest).arg(filter).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
-        if out.status.success() {
+        let mut cmd = Command::new(dftest);
+        cmd.arg(filter);
+        let (stdout, stderr, ok) = run_limited(cmd, "dftest")?;
+        if ok {
             Ok(())
         } else {
-            let e = clean_stderr(&String::from_utf8_lossy(&out.stderr));
-            let o = String::from_utf8_lossy(&out.stdout);
+            let e = clean_stderr(&String::from_utf8_lossy(&stderr));
+            let o = String::from_utf8_lossy(&stdout);
             Err(filter_error(if e.is_empty() { &o } else { &e }))
         }
     }
@@ -272,7 +348,8 @@ impl Tools {
     pub fn packet_tree(&self, file: &Path, n: u32) -> Result<(Vec<TreeLine>, Vec<Expert>), String> {
         let mut a = Self::args(["-r"]);
         a.push(file.as_os_str().to_owned());
-        a.extend(Self::args(["-Y", &format!("frame.number == {n}"), "-T", "pdml"]));
+        // Nothing after packet n changes how it reads: stop there.
+        a.extend(Self::args(["-c", &n.to_string(), "-Y", &format!("frame.number == {n}"), "-T", "pdml"]));
         let out = self.run(&a)?;
         if out.stdout.trim().is_empty() {
             return Err(if out.stderr.is_empty() { format!("Non c'è un pacchetto {n}.") } else { Self::error(&out, "Lettura del pacchetto") });
@@ -284,7 +361,7 @@ impl Tools {
     pub fn packet_bytes(&self, file: &Path, n: u32) -> Result<Vec<u8>, String> {
         let mut a = Self::args(["-r"]);
         a.push(file.as_os_str().to_owned());
-        a.extend(Self::args(["-Y", &format!("frame.number == {n}"), "-T", "json", "-x"]));
+        a.extend(Self::args(["-c", &n.to_string(), "-Y", &format!("frame.number == {n}"), "-T", "json", "-x"]));
         let out = self.run(&a)?;
         let v: serde_json::Value = serde_json::from_str(out.stdout.trim()).map_err(|_| "byte non letti".to_owned())?;
         let hex = v.pointer("/0/_source/layers/frame_raw/0").and_then(|x| x.as_str()).ok_or("byte non letti")?;
@@ -551,6 +628,47 @@ impl Tools {
         Ok(rows)
     }
 
+    /// The values of `fields` in the packets that pass `filter`: one row per packet, with its
+    /// number. Several values of one field in a packet are joined with ", ".
+    pub fn fields(&self, file: &Path, fields: &[String], filter: Option<&str>) -> Result<Vec<(u32, Vec<String>)>, String> {
+        let mut a = Self::args(["-r"]);
+        a.push(file.as_os_str().to_owned());
+        if let Some(f) = filter.map(str::trim).filter(|f| !f.is_empty()) {
+            a.extend(Self::args(["-Y", f]));
+        }
+        a.extend(Self::args(["-2", "-T", "fields", "-E", "occurrence=a", "-e", "frame.number"]));
+        for f in fields {
+            a.extend(Self::args(["-e", f.as_str()]));
+        }
+        a.push(format!("-Eseparator={SEP}").into());
+        a.push(format!("-Eaggregator={AGG}").into());
+        let out = self.run(&a)?;
+        if !out.ok && out.stdout.trim().is_empty() && !out.stderr.is_empty() {
+            return Err(Self::error(&out, "Campi"));
+        }
+        let mut rows = Vec::new();
+        for line in out.stdout.lines() {
+            let mut f = line.split(SEP);
+            let Some(Ok(n)) = f.next().map(|x| x.trim().parse::<u32>()) else { continue };
+            let mut vals: Vec<String> = f.map(|v| v.split(AGG).map(str::trim).filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ")).collect();
+            vals.resize(fields.len(), String::new());
+            rows.push((n, vals));
+        }
+        Ok(rows)
+    }
+
+    /// One of tshark's statistics (`-q -z <stat>`), as tshark prints it.
+    pub fn stat(&self, file: &Path, stat: &str) -> Result<String, String> {
+        let mut a = Self::args(["-r"]);
+        a.push(file.as_os_str().to_owned());
+        a.extend(Self::args(["-q", "-z", stat]));
+        let out = self.run(&a)?;
+        if !out.ok || out.stdout.trim().is_empty() {
+            return Err(Self::error(&out, "Statistica"));
+        }
+        Ok(out.stdout)
+    }
+
     /// The computer's capture interfaces (dumpcap -D, or tshark -D).
     pub fn interfaces(&self) -> Vec<Iface> {
         let prog = self.dumpcap.clone().unwrap_or_else(|| self.tshark.clone());
@@ -594,8 +712,8 @@ impl Tools {
                     c.arg("-a").arg(format!("{n}:{}", text.replace('\n', " ")));
                 }
                 c.arg(file).arg(out);
-                let r = c.stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
-                if r.status.success() { Ok(()) } else { Err(format!("Salvataggio: {}", clean_stderr(&String::from_utf8_lossy(&r.stderr)))) }
+                let (_, stderr, ok) = run_limited(c, "editcap")?;
+                if ok { Ok(()) } else { Err(format!("Salvataggio: {}", clean_stderr(&String::from_utf8_lossy(&stderr)))) }
             }
             _ => self.write_filtered(file, "", out),
         }
@@ -770,6 +888,26 @@ fn parse_pdml(xml: &str) -> (Vec<TreeLine>, Vec<Expert>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_program_that_never_ends_is_stopped() {
+        if cfg!(windows) {
+            return;
+        }
+        let mut cmd = Command::new("sleep");
+        cmd.arg("30");
+        let started = std::time::Instant::now();
+        let r = run_within(cmd, "sleep", std::time::Duration::from_secs(1), 1024);
+        assert!(r.is_err_and(|e| e.contains("non ha finito entro 1 s")));
+        assert!(started.elapsed().as_secs() < 10);
+        // Too much output stops it too.
+        let mut cmd = Command::new("yes");
+        cmd.arg("pacchetto");
+        assert!(run_within(cmd, "yes", std::time::Duration::from_secs(20), 4096).is_err_and(|e| e.contains("troppo grande")));
+        let mut cmd = Command::new("echo");
+        cmd.arg("ciao");
+        assert_eq!(run_limited(cmd, "echo").map(|(o, _, ok)| (String::from_utf8_lossy(&o).trim().to_owned(), ok)), Ok(("ciao".to_owned(), true)));
+    }
 
     #[test]
     fn tables_are_read() {

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Like run-isolated.sh, but a helper in the background drives the agent's core inside this very
 # Wireshark after it has started (filter, marks, a packet), so a picture of the window shows the
 # tools' rows in the panel. Everything the helper answers goes to driven.log beside this script.

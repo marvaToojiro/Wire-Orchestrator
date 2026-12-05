@@ -1,0 +1,12 @@
+{
+  "name": "wire-orchestrator-agent",
+  "version": "1.0.0",
+  "description": "Collega Gemini CLI a Wireshark: strumenti wire_* e skill di analisi delle catture.",
+  "mcpServers": {
+    "wire": {
+      "command": "wire-orchestrator-agent",
+      "args": ["mcp"]
+    }
+  },
+  "contextFileName": "AGENTS.md"
+}

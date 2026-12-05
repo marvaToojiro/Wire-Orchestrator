@@ -4,6 +4,8 @@ version = "1.0.0"
 edition = "2021"
 description = "Wire Orchestrator Agent: an orchestrator agent for network analysis inside Wireshark (a native plugin with its panel in Wireshark's window) with its Rust core, tools on tshark and a helper program."
 license = "GPL-2.0-or-later"
+repository = "https://github.com/marvaToojiro/Wire-Orchestrator"
+readme = "README.md"
 default-run = "wire-orchestrator-agent"
 
 # The core (engines, tools on tshark, the kit, the panel's state) as a Rust library and as a
@@ -13,12 +15,13 @@ name = "wire_orchestrator_core"
 path = "src/lib.rs"
 crate-type = ["rlib", "staticlib"]
 
-# The helper program: the agent's MCP tool server for installed agents (`mcp`), the agent check
-# (`prova-agente`) and a stand-alone preview window of the panel (`--screenshot`).
+# The helper program: the MCP server any agent starts (`mcp`), its installation into an agent
+# (`installa`, `collega`), the agent check (`prova-agente`) and, with the `window` feature, a
+# stand-alone preview window of the panel (`--screenshot`). Without that feature
+# (`cargo build --release --no-default-features`) it needs nothing but Rust: no window library.
 [[bin]]
 name = "wire-orchestrator-agent"
 path = "src/main.rs"
-required-features = ["window"]
 
 [features]
 default = ["window"]

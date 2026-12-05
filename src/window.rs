@@ -23,7 +23,7 @@ use std::time::Instant;
 
 fn usage() -> String {
     format!(
-        "{} {}\n\nUso:\n  wire-orchestrator-agent [file.pcapng]\n  wire-orchestrator-agent --context <contesto.json>      (quello che il ponte Lua di Wireshark esporta)\n  wire-orchestrator-agent mcp                             (strumenti dell'agente per un agente installato, su stdin/stdout)\n  wire-orchestrator-agent prova-agente [--agente api:<id>|acp:claude|codex|opencode|gemini] [--url URL --modello M [--protocollo openai|anthropic]] [--file cattura] [--permessi ask|wire|all] [messaggio]\n  wire-orchestrator-agent --screenshot <file.png> [--screen welcome|packets|agent|agent-work|agent-settings] [file]\n  wire-orchestrator-agent --version",
+        "{} {}\n\nUso:\n  wire-orchestrator-agent [file.pcapng]\n  wire-orchestrator-agent --context <contesto.json>      (quello che il ponte Lua di Wireshark esporta)\n  wire-orchestrator-agent mcp                             (server MCP su stdin/stdout: strumenti, skill e comandi per qualunque agente)\n  wire-orchestrator-agent installa <claude|codex|gemini|opencode|cursor> [--rimuovi]   (skill e collegamento MCP dentro quell'agente)\n  wire-orchestrator-agent collega [claude|codex|gemini|opencode|cursor|vscode]   (come collegare un agente a Wireshark)\n  wire-orchestrator-agent prova-agente [--agente api:<id>|acp:claude|codex|opencode|gemini] [--url URL --modello M [--protocollo openai|anthropic]] [--file cattura] [--permessi ask|wire|all] [messaggio]\n  wire-orchestrator-agent --screenshot <file.png> [--screen welcome|packets|agent|agent-work|agent-settings] [file]\n  wire-orchestrator-agent --version",
         state::NAME,
         state::VERSION
     )
@@ -34,6 +34,8 @@ pub fn main() -> eframe::Result {
     match args.first().map(String::as_str) {
         Some("mcp") => std::process::exit(bridge::mcp_main()),
         Some("prova-agente") => std::process::exit(check::check_main(&args[1..])),
+        Some("collega") => std::process::exit(crate::connect::connect_main(&args[1..])),
+        Some("installa") => std::process::exit(crate::connect::install_main(&args[1..])),
         Some("--version") | Some("-V") => {
             println!("{} {}", state::NAME, state::VERSION);
             return Ok(());

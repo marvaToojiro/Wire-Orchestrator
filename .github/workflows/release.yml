@@ -1,0 +1,37 @@
+name: release
+
+# On a version tag: build the helper program (the MCP server, `installa`, `collega`) for the
+# three systems and attach it to the release, for people who have no Rust.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  helper:
+    name: Helper (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: macos-arm64, exe: wire-orchestrator-agent }
+          - { os: ubuntu-latest, name: linux-x86_64, exe: wire-orchestrator-agent }
+          - { os: windows-latest, name: windows-x86_64, exe: wire-orchestrator-agent.exe }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build (no window library needed)
+        run: cargo build --release --no-default-features
+      - name: Archive
+        shell: bash
+        run: |
+          mkdir dist
+          cp "target/release/${{ matrix.exe }}" LICENSE THIRD-PARTY.md README.md AGENTS.md dist/
+          tar -C dist -czf "wire-orchestrator-agent-${{ matrix.name }}.tar.gz" .
+      - name: Attach to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: wire-orchestrator-agent-${{ matrix.name }}.tar.gz

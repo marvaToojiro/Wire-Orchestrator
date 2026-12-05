@@ -56,6 +56,50 @@ pub fn use_port_file(p: PathBuf) {
     let _ = PORT_FILE.set(p);
 }
 
+static PLUGIN_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Where the Wireshark plugin lives (the panel tells the core when it starts).
+pub fn set_plugin_dir(p: PathBuf) {
+    let _ = PLUGIN_DIR.set(p);
+}
+
+/// The helper program (`wire-orchestrator-agent`): the tool server an installed agent starts.
+/// Inside Wireshark the running program is Wireshark itself, so it is looked for in
+/// `WIRE_AGENT_HELPER`, beside the plugin's panel, then on the PATH; in the helper it is itself.
+pub fn helper_exe() -> Option<PathBuf> {
+    let name = if cfg!(windows) { "wire-orchestrator-agent.exe" } else { "wire-orchestrator-agent" };
+    if let Some(p) = std::env::var_os("WIRE_AGENT_HELPER").map(PathBuf::from).filter(|p| p.is_file()) {
+        return Some(p);
+    }
+    if let Ok(me) = std::env::current_exe() {
+        if me.file_stem().is_some_and(|s| s.to_string_lossy().starts_with("wire-orchestrator-agent")) {
+            return Some(me);
+        }
+    }
+    if let Some(d) = PLUGIN_DIR.get() {
+        for p in [d.join("wire_orchestrator_ui").join(name), d.join(name)] {
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+    }
+    std::env::var_os("PATH").and_then(|path| std::env::split_paths(&path).map(|d| d.join(name)).find(|p| p.is_file()))
+}
+
+/// A random word nobody can guess (128 bits from the system's hasher seeds), for the port's
+/// secret and the session's mark.
+pub fn random_token() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let mut s = String::new();
+    for i in 0..2u64 {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u64(i);
+        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+        s.push_str(&format!("{:016x}", h.finish()));
+    }
+    s
+}
+
 /// Where the Lua bridge and the window exchange files (the system's temporary folder).
 pub fn exchange_dir() -> PathBuf {
     std::env::temp_dir()
@@ -235,6 +279,15 @@ pub struct LogLine {
     pub result: String,
 }
 
+/// A call that came through the port from outside the panel's own session and changes the
+/// window: it waits here for the person (or the permissions) to allow it.
+pub struct Approval {
+    pub id: u64,
+    pub tool: String,
+    pub detail: String,
+    pub answer: std::sync::mpsc::Sender<bool>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum UiRequest {
     Follow { tcp: bool, stream: u32 },
@@ -277,6 +330,15 @@ pub struct Shared {
     host_seen: Mutex<WsInfo>,
     /// No window: the agent's tool server is working on its own.
     pub headless: bool,
+    /// What a caller of the port must show (written beside the port, readable by the owner only).
+    pub secret: String,
+    /// The mark of the calls of the panel's own session with an installed agent: those were
+    /// already allowed through the agent's own permission request.
+    pub session: String,
+    approvals: Mutex<Vec<Approval>>,
+    next_approval: std::sync::atomic::AtomicU64,
+    /// Wireshark's window actions the plugin did not find (None until the host was asked).
+    host_missing: Mutex<Option<Vec<String>>>,
 }
 
 impl Shared {
@@ -292,6 +354,11 @@ impl Shared {
             host: Mutex::new(None),
             host_seen: Mutex::new(WsInfo::default()),
             headless,
+            secret: random_token(),
+            session: random_token(),
+            approvals: Mutex::new(Vec::new()),
+            next_approval: std::sync::atomic::AtomicU64::new(1),
+            host_missing: Mutex::new(None),
         })
     }
 
@@ -440,6 +507,54 @@ impl Shared {
         self.wake();
     }
 
+    /// Ask the panel whether a call from outside may change the window; waits for the answer
+    /// (at most 100 s, then it is a no). Without a window there is nobody to ask and nothing of
+    /// the person's to change: yes.
+    pub fn ask_approval(&self, tool: &str, detail: &str) -> bool {
+        if self.headless {
+            return true;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let id = self.next_approval.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.approvals.lock().unwrap_or_else(|e| e.into_inner()).push(Approval { id, tool: tool.to_owned(), detail: detail.to_owned(), answer: tx });
+        self.wake();
+        let yes = rx.recv_timeout(std::time::Duration::from_secs(100)).unwrap_or(false);
+        self.approvals.lock().unwrap_or_else(|e| e.into_inner()).retain(|a| a.id != id);
+        yes
+    }
+
+    #[cfg(test)]
+    pub fn push_approval_for_test(&self, tool: &str, detail: &str, answer: std::sync::mpsc::Sender<bool>) {
+        let id = self.next_approval.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.approvals.lock().unwrap_or_else(|e| e.into_inner()).push(Approval { id, tool: tool.to_owned(), detail: detail.to_owned(), answer });
+    }
+
+    /// The approvals waiting (the panel takes them and answers each).
+    pub fn take_approvals(&self) -> Vec<Approval> {
+        std::mem::take(&mut *self.approvals.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// Wireshark's window actions that this Wireshark doesn't have (asked of the host once):
+    /// their object names, as the plugin looks for them.
+    pub fn host_missing(&self) -> Vec<String> {
+        if !self.has_host() {
+            return Vec::new();
+        }
+        if let Some(m) = self.host_missing.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+            return m;
+        }
+        let Some(v) = self.host(json!({"action": "caps"})) else { return Vec::new() };
+        let Some(list) = v.get("missing").and_then(Value::as_array) else { return Vec::new() };
+        let m: Vec<String> = list.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect();
+        *self.host_missing.lock().unwrap_or_else(|e| e.into_inner()) = Some(m.clone());
+        m
+    }
+
+    /// Whether Wireshark has the window action `name` (true without a host, or when unknown).
+    pub fn host_has(&self, name: &str) -> bool {
+        !self.host_missing().iter().any(|m| m == name)
+    }
+
     pub fn request(&self, r: UiRequest) {
         self.requests.lock().unwrap_or_else(|e| e.into_inner()).push(r);
         self.wake();
@@ -455,6 +570,9 @@ impl Shared {
             return Err(format!("Il file {} non esiste.", path.display()));
         }
         if self.has_host() {
+            if !self.host_has("openCaptureFile") {
+                return Err("Questa versione di Wireshark non lascia aprire un file al plugin: chiedi alla persona di aprirlo da File › Apri.".into());
+            }
             let r = self.host(json!({"action": "open_file", "path": path})).ok_or("Wireshark non ha risposto.")?;
             if !r.get("ok").and_then(Value::as_bool).unwrap_or(false) {
                 return Err(r.get("error").and_then(Value::as_str).unwrap_or("Wireshark non ha aperto il file.").to_owned());
@@ -572,12 +690,40 @@ impl Shared {
 
     pub fn start_capture(&self, opts: Options) -> Result<(), String> {
         if self.has_host() {
-            let r = self.host(json!({"action": "capture_start", "interface": opts.iface, "filter": opts.filter})).ok_or("Wireshark non ha risposto.")?;
-            if !r.get("ok").and_then(Value::as_bool).unwrap_or(false) {
-                return Err(r.get("error").and_then(Value::as_str).unwrap_or("Wireshark non ha avviato la cattura.").to_owned());
+            if !self.host_has("actionCaptureStart") {
+                return Err("Questa versione di Wireshark non lascia avviare la cattura al plugin: chiedi alla persona di avviarla dal menu Cattura.".into());
             }
-            std::thread::sleep(std::time::Duration::from_millis(1500));
-            self.sync_from_host();
+            // Wireshark accepts the request and may still not capture (no interface selected,
+            // no permission to capture): say so instead of reporting a capture that isn't there.
+            // A Wireshark started on a file hasn't listed its interfaces yet, so the first try
+            // finds none: it is asked to list them, then tried once more.
+            let mut capturing = false;
+            for attempt in 0..2 {
+                if attempt == 1 {
+                    let listed = self.host(json!({"action": "refresh_interfaces"})).and_then(|r| r.get("ok").and_then(Value::as_bool)).unwrap_or(false);
+                    if !listed {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(if cfg!(test) { 10 } else { 3000 }));
+                }
+                let r = self.host(json!({"action": "capture_start", "interface": opts.iface, "filter": opts.filter})).ok_or("Wireshark non ha risposto.")?;
+                if !r.get("ok").and_then(Value::as_bool).unwrap_or(false) {
+                    return Err(r.get("error").and_then(Value::as_str).unwrap_or("Wireshark non ha avviato la cattura.").to_owned());
+                }
+                for _ in 0..6 {
+                    std::thread::sleep(std::time::Duration::from_millis(if cfg!(test) { 10 } else { 500 }));
+                    if self.sync_from_host().is_some_and(|i| i.capturing) {
+                        capturing = true;
+                        break;
+                    }
+                }
+                if capturing {
+                    break;
+                }
+            }
+            if !capturing {
+                return Err("Wireshark non ha avviato la cattura: l'interfaccia indicata non esiste, nessuna interfaccia è scelta in Wireshark, oppure mancano i permessi per catturare. Chiedi alla persona di avviarla dal menu Cattura.".into());
+            }
             return Ok(());
         }
         self.stop_capture();
@@ -705,6 +851,12 @@ impl Shared {
 
     /// Mark packets and give them a comment.
     pub fn mark(&self, numbers: &[u32], comment: Option<&str>, on: bool) -> usize {
+        self.mark_told(numbers, comment, on).0
+    }
+
+    /// Like `mark`, and whether Wireshark's own window marked them all too (None without a host:
+    /// the marks live here). A packet the display filter hides can't be marked there.
+    pub fn mark_told(&self, numbers: &[u32], comment: Option<&str>, on: bool) -> (usize, Option<bool>) {
         let mut st = self.st();
         let mut n = 0;
         let mut done = Vec::new();
@@ -725,12 +877,13 @@ impl Shared {
             st.generation += 1;
         }
         drop(st);
+        let mut shown = None;
         if n > 0 && self.has_host() {
-            let _ = self.host(json!({"action": "mark", "frames": done, "on": on, "comment": comment.unwrap_or("")}));
+            shown = Some(self.host_has("actionEditMarkSelected") && self.host(json!({"action": "mark", "frames": done, "on": on, "comment": comment.unwrap_or("")})).is_some_and(|r| r.get("ok").and_then(Value::as_bool).unwrap_or(false)));
         }
         self.write_actions();
         self.wake();
-        n
+        (n, shown)
     }
 
     /// Close what is shown (after stopping a live capture).

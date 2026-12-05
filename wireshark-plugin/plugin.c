@@ -1,10 +1,16 @@
 /* Wire Orchestrator Agent — the Wireshark plugin (the part Wireshark loads).
  *
- * This is an "epan" plugin written against Wireshark's public plugin interface (plugin_version,
- * plugin_want_major/minor, plugin_register, plugin_describe; epan/plugin_if.h for the menu).
- * It links nothing of Qt: when it finds itself inside the Wireshark GUI (Qt is already loaded in
- * the process), it loads the panel library beside it — wire_orchestrator_ui/ — which adds the
- * agent's panel to Wireshark's main window. In tshark the plugin stays quiet.
+ * Written against Wireshark's public plugin interface (plugin_version, plugin_want_major/minor,
+ * plugin_register, plugin_describe; plugin_if.h for the menu). It links nothing of Qt: it loads
+ * the panel library beside it — wire_orchestrator_ui/ — which adds the agent's panel to
+ * Wireshark's main window.
+ *
+ * Two Wireshark series, chosen by the headers it is built against:
+ *  - 5.0 and later: a "UI" plugin (uiqt_register_plugin, folder plugins/<series>/ui). Only the
+ *    Wireshark GUI loads UI plugins, and the menu interface lives in its own GUI library, so
+ *    tshark never sees this plugin.
+ *  - 4.6: an "epan" plugin (folder plugins/4-6/epan), which tshark loads too: there it stays
+ *    quiet, and loads the panel only when Qt is already in the process.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -18,7 +24,13 @@
 #include <wireshark.h>
 #include <epan/packet.h>
 #include <epan/proto.h>
+#if WIRESHARK_VERSION_MAJOR >= 5
+#include <plugin_if.h>   /* <include>/wireshark/uiqt in an installed Wireshark 5 */
+#include <uiqt_plugin.h>
+#define WOA_UI_PLUGIN 1
+#else
 #include <epan/plugin_if.h>
+#endif
 #include <wsutil/plugins.h>
 #include <wsutil/filesystem.h>
 
@@ -70,6 +82,7 @@ static char *plugin_folder(void)
 #endif
 }
 
+#ifndef WOA_UI_PLUGIN
 /* Whether Qt's widgets library is already loaded in this process (the GUI), without loading it. */
 static bool gui_qt_loaded(void)
 {
@@ -104,6 +117,7 @@ static bool gui_qt_loaded(void)
     return false;
 #endif
 }
+#endif /* !WOA_UI_PLUGIN */
 
 static void *load_ui(const char *dir)
 {
@@ -148,16 +162,18 @@ static void menu_cb(ext_menubar_gui_type gui_type _U_, void *gui_data _U_, void 
     }
 }
 
-/* Runs when Wireshark registers its protocols (proto_init), after the plugin was loaded: the
- * protocol (the menu needs one), then the panel in the GUI. */
+/* Runs after the plugin was loaded — when Wireshark registers its protocols (4.6, proto_init) or
+ * its UI modules (5.0, uiqt_plugin_init): the protocol (the menu needs one), then the panel. */
 static void register_woa(void)
 {
     proto_woa = proto_register_protocol("Wire Orchestrator Agent", "WireOrchestrator", "wire_orchestrator");
 
+#ifndef WOA_UI_PLUGIN
     if (!gui_qt_loaded()) {
         /* tshark, rawshark and the other tools: nothing to show. */
         return;
     }
+#endif
     char *dir = plugin_folder();
     if (!dir) {
         return;
@@ -181,6 +197,19 @@ static void register_woa(void)
     ext_menubar_add_entry(menu, "Informazioni", "Versione e dove sono i file", menu_cb, (void *)"about");
 }
 
+#ifdef WOA_UI_PLUGIN
+void plugin_register(void)
+{
+    static qtui_plugin plug;
+    plug.register_qtui_module = register_woa;
+    uiqt_register_plugin(&plug);
+}
+
+uint32_t plugin_describe(void)
+{
+    return WS_PLUGIN_DESC_UI;
+}
+#else
 static void handoff_woa(void)
 {
     /* Nothing to dissect: the protocol only names the plugin and its menu. */
@@ -198,3 +227,4 @@ uint32_t plugin_describe(void)
 {
     return WS_PLUGIN_DESC_DISSECTOR;
 }
+#endif

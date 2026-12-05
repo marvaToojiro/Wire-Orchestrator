@@ -147,7 +147,7 @@ fn poll_checks(app: &mut App, ctx: &egui::Context) {
         match rx.try_recv() {
             Ok(Ok(models)) => {
                 let n = models.len();
-                app.dock.form.note = Some((true, if n == 0 { "Il servizio risponde, ma non elenca modelli da chat.".into() } else { format!("Il servizio risponde: {n} modelli.") }));
+                app.dock.form.note = Some((true, if n == 0 { "Il servizio risponde, ma non elenca modelli da chat.".into() } else { if n == 1 { "Il servizio risponde: 1 modello.".into() } else { format!("Il servizio risponde: {n} modelli.") } }));
                 if who.is_none() && app.dock.form.model.trim().is_empty() {
                     app.dock.form.model = models.first().map(|m| m.0.clone()).unwrap_or_default();
                 }
@@ -414,12 +414,18 @@ fn agents(app: &mut App, ui: &mut Ui, current: Option<&str>, installed: &[AgentK
         });
     }
     for (i, models) in app.dock.form.found.clone() {
-        let p = &api::PRESETS[i];
+        struct Found {
+            name: &'static str,
+            url: &'static str,
+            protocol: &'static str,
+        }
+        let (name, url) = api::LOCAL_SERVERS[i.min(api::LOCAL_SERVERS.len() - 1)];
+        let p = &Found { name, url, protocol: "openai" };
         if agents.iter().any(|a| a.url.trim_end_matches('/') == p.url) {
             continue;
         }
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("Trovato su questo computer: {} ({} modelli)", p.name, models.len())).font(plex(LABEL)).color(SUCCESS));
+            ui.label(RichText::new(format!("Trovato su questo computer: {} ({})", p.name, if models.len() == 1 { "1 modello".to_owned() } else { format!("{} modelli", models.len()) })).font(plex(LABEL)).color(SUCCESS));
             if w::button(ui, "Aggiungi").clicked() {
                 let name = p.name.split(" (").next().unwrap_or(p.name).to_owned();
                 asked.add = Some(api::ApiAgent { id: api::new_id(&name, &agents), name, protocol: p.protocol.into(), url: p.url.into(), model: models[0].0.clone(), needs_key: false });

@@ -36,6 +36,8 @@ public:
         host_ = new WoaHost(this);
         connect(host_, &WoaHost::askedDialog, this, &WoaController::dialog);
         core_ = new WoaCore(&WoaHost::callback, host_);
+        // Where the plugin lives: the helper program an installed agent starts is beside the panel.
+        core_->command(QJsonObject{{"cmd", "plugin_dir"}, {"path", pluginDir_}});
         send_ = [this](const QJsonObject &cmd) { return core_->command(cmd); };
         // The main window comes later than the plugins: wait for it.
         wait_ = new QTimer(this);
@@ -243,6 +245,14 @@ private:
                                "Plugin: %2<br>Impostazioni e registro: %3<br>Motore: %4")
                            .arg(version_.toHtmlEscaped(), pluginDir_.toHtmlEscaped(), paths.value("support").toString().toHtmlEscaped(),
                                 tsh.value("ok").toBool() ? tsh.value("version").toString().toHtmlEscaped() : "tshark non trovato (Preferenze › Wireshark)");
+        const QJsonArray missing = host_->handle(QJsonObject{{"action", "caps"}}).value("missing").toArray();
+        if (!missing.isEmpty()) {
+            QStringList names;
+            for (const QJsonValue &m : missing) {
+                names << m.toString().toHtmlEscaped();
+            }
+            text += QString("<br><br>Questa versione di Wireshark non ha alcune funzioni che il plugin usa: %1. Il resto funziona.").arg(names.join(", "));
+        }
         auto *box = new QMessageBox(QMessageBox::Information, "Wire Orchestrator Agent", text, QMessageBox::NoButton, host_->mainWindow());
         box->setStyleSheet(Woa::panelStyle());
         box->setTextFormat(Qt::RichText);

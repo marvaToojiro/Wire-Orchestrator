@@ -67,8 +67,102 @@ pub const PRESETS: &[Preset] = &[
     Preset { name: "DeepSeek", protocol: "openai", url: "https://api.deepseek.com", model: "deepseek-chat", needs_key: true, env: "DEEPSEEK_API_KEY" },
     Preset { name: "LM Studio (su questo computer)", protocol: "openai", url: "http://localhost:1234/v1", model: "", needs_key: false, env: "" },
     Preset { name: "Ollama (su questo computer)", protocol: "openai", url: "http://localhost:11434/v1", model: "", needs_key: false, env: "" },
-    Preset { name: "Altro, compatibile OpenAI", protocol: "openai", url: "", model: "", needs_key: true, env: "" },
+    Preset { name: "Server personale o altro servizio (compatibile OpenAI)", protocol: "openai", url: "", model: "", needs_key: false, env: "" },
 ];
+
+/// Inference servers people run themselves, at the address each one listens on when nobody
+/// changed it: looked for on this computer when the settings open.
+pub const LOCAL_SERVERS: &[(&str, &str)] = &[
+    ("LM Studio", "http://localhost:1234/v1"),
+    ("Ollama", "http://localhost:11434/v1"),
+    ("llama.cpp o LocalAI", "http://localhost:8080/v1"),
+    ("vLLM", "http://localhost:8000/v1"),
+    ("Jan", "http://localhost:1337/v1"),
+    ("text-generation-webui", "http://localhost:5000/v1"),
+    ("KoboldCpp", "http://localhost:5001/v1"),
+];
+
+/// A service's address as the person may type it, made into the base address the requests
+/// are built on: a scheme when there is none (http for an address of the local network, https
+/// otherwise), no final slash, and none of the paths this program adds itself.
+pub fn normalize_url(typed: &str) -> String {
+    let mut u = typed.trim().trim_end_matches('/').to_owned();
+    if u.is_empty() {
+        return u;
+    }
+    if !u.contains("://") {
+        let scheme = if host_is_private(&u) { "http" } else { "https" };
+        u = format!("{scheme}://{u}");
+    }
+    for tail in ["/chat/completions", "/completions", "/messages", "/models"] {
+        if let Some(cut) = u.strip_suffix(tail) {
+            u = cut.trim_end_matches('/').to_owned();
+            break;
+        }
+    }
+    u
+}
+
+/// The host of an address (no scheme, port, path or user).
+fn host_of(url: &str) -> String {
+    let rest = url.split("://").last().unwrap_or(url);
+    let rest = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let rest = rest.rsplit('@').next().unwrap_or(rest);
+    if let Some(v6) = rest.strip_prefix('[') {
+        return v6.split(']').next().unwrap_or("").to_ascii_lowercase();
+    }
+    rest.split(':').next().unwrap_or("").to_ascii_lowercase()
+}
+
+fn host_is_loopback(url: &str) -> bool {
+    let h = host_of(url);
+    h == "localhost" || h == "::1" || h.starts_with("127.") || h.ends_with(".localhost")
+}
+
+/// This computer, or an address of a private network (10/8, 172.16/12, 192.168/16, link-local,
+/// a name without dots or under .local, .lan, .home.arpa, .internal).
+fn host_is_private(url: &str) -> bool {
+    let h = host_of(url);
+    if host_is_loopback(url) || !h.contains('.') && !h.contains(':') {
+        return true;
+    }
+    if [".local", ".lan", ".home.arpa", ".internal"].iter().any(|s| h.ends_with(s)) || h.starts_with("fe80:") || h.starts_with("fd") && h.contains(':') {
+        return true;
+    }
+    let n: Vec<u8> = h.split('.').filter_map(|x| x.parse().ok()).collect();
+    n.len() == 4 && h.split('.').count() == 4 && (n[0] == 10 || (n[0] == 172 && (16..32).contains(&n[1])) || (n[0] == 192 && n[1] == 168) || (n[0] == 169 && n[1] == 254))
+}
+
+/// What the person should know about where the packets' content goes with this address: said
+/// when it leaves this computer without encryption.
+pub fn exposure_note(url: &str) -> Option<String> {
+    if url.starts_with("http://") && !host_is_loopback(url) {
+        let where_ = if host_is_private(url) { "della rete locale" } else { "su Internet" };
+        return Some(format!("Attenzione: {} è un altro computer {where_} e l'indirizzo non è cifrato (http). Quello che l'agente legge dai pacchetti viaggia in chiaro fino a quel server.", host_of(url)));
+    }
+    None
+}
+
+/// The models of a service whose address may lack its `/v1`: the address as given first, then
+/// with `/v1`. Returns the address that answered.
+pub fn find_models(agent: &ApiAgent, key: Option<&str>, transport: &Transport, timeout_s: u64) -> Result<(String, Vec<(String, String)>), String> {
+    let base = normalize_url(&agent.url);
+    let mut tries = vec![base.clone()];
+    if agent.protocol != "anthropic" && !base.is_empty() && !base.ends_with("/v1") {
+        tries.push(format!("{base}/v1"));
+    }
+    let mut first_error = None;
+    for url in tries {
+        let a = ApiAgent { url: url.clone(), ..agent.clone() };
+        match list_models_within(&a, key, transport, timeout_s) {
+            Ok(models) => return Ok((url, models)),
+            Err(e) => {
+                first_error.get_or_insert(e);
+            }
+        }
+    }
+    Err(first_error.unwrap_or_else(|| "manca l'indirizzo del servizio".into()))
+}
 
 impl ApiAgent {
     fn env_var(&self) -> Option<&'static str> {
@@ -246,6 +340,10 @@ fn http_meaning(code: u16) -> &'static str {
 
 /// The models an agent offers (id, name), for the settings and the panel.
 pub fn list_models(agent: &ApiAgent, key: Option<&str>, transport: &Transport) -> Result<Vec<(String, String)>, String> {
+    list_models_within(agent, key, transport, 20)
+}
+
+pub fn list_models_within(agent: &ApiAgent, key: Option<&str>, transport: &Transport, timeout_s: u64) -> Result<Vec<(String, String)>, String> {
     if agent.url.trim().is_empty() {
         return Err("manca l'indirizzo del servizio".into());
     }
@@ -253,7 +351,7 @@ pub fn list_models(agent: &ApiAgent, key: Option<&str>, transport: &Transport) -
     if agent.needs_key && key.is_none() {
         return Err("manca la chiave: aggiungila nelle impostazioni dell'agente".into());
     }
-    let req = HttpRequest { method: "GET", url: agent.endpoint("models"), headers: agent.headers(key.as_deref()), body: None, child: Arc::new(Mutex::new(None)), timeout_s: 20 };
+    let req = HttpRequest { method: "GET", url: agent.endpoint("models"), headers: agent.headers(key.as_deref()), body: None, child: Arc::new(Mutex::new(None)), timeout_s };
     let v = transport(&req)?;
     let list = v.get("data").or_else(|| v.get("models")).and_then(Value::as_array).ok_or("il servizio non ha restituito l'elenco dei modelli")?;
     let mut out: Vec<(String, String)> = list
@@ -841,6 +939,42 @@ pub fn log(line: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_typed_address_becomes_a_base_address() {
+        assert_eq!(normalize_url(" http://localhost:8080/v1/ "), "http://localhost:8080/v1");
+        assert_eq!(normalize_url("192.168.1.20:8000"), "http://192.168.1.20:8000");
+        assert_eq!(normalize_url("nas.local:11434/v1/chat/completions"), "http://nas.local:11434/v1");
+        assert_eq!(normalize_url("server:8000/v1/models"), "http://server:8000/v1");
+        assert_eq!(normalize_url("api.esempio.com/v1"), "https://api.esempio.com/v1");
+        assert_eq!(normalize_url("https://api.anthropic.com/v1/messages"), "https://api.anthropic.com/v1");
+        assert_eq!(normalize_url(""), "");
+        // Said only when the content leaves this computer in the clear.
+        assert!(exposure_note("http://localhost:1234/v1").is_none() && exposure_note("http://127.0.0.1:8080").is_none() && exposure_note("http://[::1]:8080/v1").is_none());
+        assert!(exposure_note("https://server.esempio.com/v1").is_none());
+        assert!(exposure_note("http://192.168.1.20:8000/v1").unwrap().contains("192.168.1.20 è un altro computer della rete locale"));
+        assert!(exposure_note("http://llm.esempio.com/v1").unwrap().contains("su Internet"));
+        assert!(PRESETS.iter().any(|p| p.url.is_empty() && !p.needs_key && p.name.starts_with("Server personale")));
+    }
+
+    /// A personal server given without its `/v1` is found there, and the address that answered
+    /// is the one kept.
+    #[test]
+    fn models_are_found_with_or_without_v1() {
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let seen = asked.clone();
+        let transport: Transport = Arc::new(move |r: &HttpRequest| {
+            seen.lock().unwrap().push(r.url.clone());
+            if r.url == "http://192.168.1.20:8000/v1/models" { Ok(json!({"data": [{"id": "mio-modello"}, {"id": "text-embedding-x"}]})) } else { Err("404".to_owned()) }
+        });
+        let a = ApiAgent { id: "x".into(), name: "Mio".into(), protocol: "openai".into(), url: "192.168.1.20:8000".into(), model: String::new(), needs_key: false };
+        let (url, models) = find_models(&a, None, &transport, 3).unwrap();
+        assert_eq!(url, "http://192.168.1.20:8000/v1");
+        assert_eq!(models, vec![("mio-modello".to_owned(), "mio-modello".to_owned())]);
+        assert_eq!(*asked.lock().unwrap(), vec!["http://192.168.1.20:8000/models".to_owned(), "http://192.168.1.20:8000/v1/models".to_owned()]);
+        let down = ApiAgent { url: "http://localhost:9/v1".into(), ..a };
+        assert_eq!(find_models(&down, None, &transport, 3).unwrap_err(), "404");
+    }
 
     fn agent(protocol: &str) -> ApiAgent {
         ApiAgent { id: "prova".into(), name: "Prova".into(), protocol: protocol.into(), url: "http://localhost:1/v1".into(), model: "m".into(), needs_key: false }

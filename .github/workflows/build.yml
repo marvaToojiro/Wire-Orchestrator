@@ -22,6 +22,9 @@ jobs:
       - name: Tests
         run: cargo test --release
 
+  # The plugin jobs build for the Wireshark 4.6 series, the one the package managers ship. For
+  # Wireshark 5.0 the same recipe takes -DWIRESHARK_SOURCE_DIR (see docs/INSTALLAZIONE.md); it has
+  # no job yet because no package manager offers the 5.0 headers.
   plugin-macos:
     name: Wireshark plugin (macOS, Wireshark 4.6 headers from Homebrew, Qt 6.9.3)
     runs-on: macos-latest
@@ -48,9 +51,66 @@ jobs:
           cp build/wire_orchestrator.so "$P/"
           cp build/wire_orchestrator_ui/libwire_orchestrator_ui.dylib "$P/wire_orchestrator_ui/"
           tshark -G plugins | grep wire_orchestrator
+      - name: Helper
+        run: cargo build --release
+      - name: Archive (the built files, the helper and the install script)
+        run: |
+          mkdir -p dist/wire_orchestrator_ui
+          cp build/wire_orchestrator.so dist/
+          cp build/wire_orchestrator_ui/libwire_orchestrator_ui.dylib target/release/wire-orchestrator-agent dist/wire_orchestrator_ui/
+          cp install.sh LICENSE THIRD-PARTY.md README.md dist/
+          cp -R wireshark dist/
+          tar -C dist -czf wire-orchestrator-agent-macos-arm64.tar.gz .
       - uses: actions/upload-artifact@v4
         with:
-          name: wire-orchestrator-plugin-macos
-          path: |
-            build/wire_orchestrator.so
-            build/wire_orchestrator_ui/libwire_orchestrator_ui.dylib
+          name: wire-orchestrator-agent-macos-arm64
+          path: wire-orchestrator-agent-macos-arm64.tar.gz
+
+  plugin-linux:
+    # Fedora 43 ships the Wireshark 4.6 series with its development headers and the Qt 6 it was
+    # built with. If the image ever moves to another series, the version step fails on purpose:
+    # the plugin is for 4.6 only.
+    name: Wireshark plugin (Linux, Fedora 43, Wireshark 4.6 and Qt 6 of the distribution)
+    runs-on: ubuntu-latest
+    container: fedora:43
+    steps:
+      - name: Tools, Wireshark headers and Qt 6
+        run: |
+          dnf install -y git tar gzip gcc gcc-c++ cmake make pkgconf-pkg-config \
+              rust cargo glib2-devel wireshark-cli wireshark-devel qt6-qtbase-devel
+      - uses: actions/checkout@v4
+      - name: Wireshark must be the 4.6 series
+        run: |
+          tshark --version | head -1
+          tshark --version | head -1 | grep -q "Wireshark) 4\.6\." || {
+            echo "::error::This image does not ship Wireshark 4.6: the plugin is built for the 4.6 series only."; exit 1; }
+      - name: Core and helper
+        run: |
+          cargo build --release --no-default-features
+          cargo build --release
+      - name: Tests
+        run: cargo test --release
+      - name: Plugin
+        run: |
+          cmake -S wireshark-plugin -B build -DWIRESHARK_INCLUDE_DIR=/usr/include/wireshark
+          cmake --build build -j4
+      - name: Load check in tshark
+        run: |
+          export HOME="$PWD/ci-home"
+          P="$HOME/.local/lib/wireshark/plugins/4-6/epan"
+          mkdir -p "$P/wire_orchestrator_ui"
+          cp build/wire_orchestrator.so "$P/"
+          cp build/wire_orchestrator_ui/libwire_orchestrator_ui.so "$P/wire_orchestrator_ui/"
+          tshark -G plugins | grep wire_orchestrator
+      - name: Archive (the built files, the helper and the install script)
+        run: |
+          mkdir -p dist/wire_orchestrator_ui
+          cp build/wire_orchestrator.so dist/
+          cp build/wire_orchestrator_ui/libwire_orchestrator_ui.so target/release/wire-orchestrator-agent dist/wire_orchestrator_ui/
+          cp install.sh LICENSE THIRD-PARTY.md README.md dist/
+          cp -R wireshark dist/
+          tar -C dist -czf wire-orchestrator-agent-linux-x86_64-fedora43.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wire-orchestrator-agent-linux-x86_64-fedora43
+          path: wire-orchestrator-agent-linux-x86_64-fedora43.tar.gz

@@ -10,6 +10,7 @@
 #include <QObject>
 #include <QString>
 
+class QAction;
 class QMainWindow;
 
 class WoaHost : public QObject {
@@ -32,11 +33,13 @@ Q_SIGNALS:
 
 private:
     QJsonObject wsInfo();
+    QJsonObject caps();
     bool applyFilter(const QString &filter);
     bool gotoFrame(unsigned frame);
     bool mark(const QJsonArray &frames, bool on);
     bool openFile(const QString &path);
     bool triggerAction(const QString &objectName);
+    QAction *followAction(bool tcp);
 
     QMainWindow *main_ = nullptr;
 };

@@ -1,0 +1,43 @@
+# Problemi frequenti
+
+Se il tuo caso non è qui, apri una segnalazione con la versione di Wireshark, il sistema
+operativo e l'agente che usi. Non allegare catture con dati di altre persone.
+
+## Il server `wire` non compare nella sessione
+
+- Dopo `installa` la sessione va chiusa e riaperta.
+- `wire-orchestrator-agent collega <agente>` dice dove si trova il programma, se trova `tshark`
+  e stampa la riga per registrare il server a mano.
+- Se usi il repository come plugin di Claude Code o come estensione di Gemini CLI, il server
+  viene avviato con il nome `wire-orchestrator-agent`: il programma deve essere nel `PATH`.
+  Con `installa <agente>` non serve, perché registra il percorso completo.
+
+## «tshark non trovato»
+
+Gli strumenti leggono le catture con il `tshark` di Wireshark. Installa Wireshark, oppure
+indica il percorso in Preferenze › Assistente › Wireshark.
+
+## Il pannello non compare in Wireshark
+
+- Il plugin va costruito con le intestazioni della stessa serie di Wireshark che usi (5.0 o
+  4.6): un plugin di un'altra serie viene ignorato.
+- Controlla la cartella: `~/.local/lib/wireshark/plugins/5-0/ui` per la 5.0,
+  `…/4-6/epan` per la 4.6. In Wireshark: Aiuto › Informazioni › Plugin.
+- Il pannello si apre anche con ⌘J / Ctrl+J e dal menu Wire Orchestrator Agent.
+
+## Un server di modelli personale non risponde
+
+- In Preferenze › Assistente premi «Prova» sulla scheda dell'agente: il messaggio dice se il
+  servizio risponde e quanti modelli elenca.
+- L'indirizzo deve essere quello di un servizio compatibile OpenAI (di solito finisce con
+  `/v1`); «Prova» lo completa da solo quando può.
+- Un server acceso dopo l'apertura delle impostazioni viene trovato riaprendole.
+
+## Un filtro o uno strumento chiede conferma ogni volta
+
+È il permesso «Chiedi». Si cambia dal compositore della chat o in Preferenze › Assistente ›
+Autorizzazioni; «Consenti sempre» vale per il singolo strumento.
+
+## L'agente riporta «[nascosto]»
+
+È l'oscuramento dei segreti: password, token e cookie non arrivano al modello. Non è un errore.

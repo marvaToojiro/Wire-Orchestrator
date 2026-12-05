@@ -68,6 +68,7 @@ private:
     Draft saved_;
     QString agentsKey_;
     QString keyFor_;
+    QString urlFor_;
     QString query_;
 
     QLineEdit *search_ = nullptr;

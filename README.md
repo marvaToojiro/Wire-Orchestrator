@@ -1,104 +1,230 @@
-# Wire Orchestrator Agent
+<div align="center">
+  <img src=".github/assets/logo.png" alt="Wire Orchestrator Agent logo" width="220">
+  <h1>Wire Orchestrator Agent</h1>
+  <p>
+    <a href="https://github.com/marvaToojiro/Wire-Orchestrator/actions/workflows/build.yml"><img alt="Build" src="https://github.com/marvaToojiro/Wire-Orchestrator/actions/workflows/build.yml/badge.svg"></a>
+    <a href="LICENSE"><img alt="License: GPL-2.0-or-later" src="https://img.shields.io/badge/license-GPL--2.0--or--later-blue"></a>
+    <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-2DD4BF">
+  </p>
+  <p><b>English</b> · <a href="README.it.md">Italiano</a></p>
+</div>
 
-Un agente orchestratore per l'analisi di rete **dentro Wireshark**: un plugin che aggiunge alla
-finestra ufficiale di Wireshark il pannello «Assistente» (chat con un modello o con un agente
-installato, strumenti che guidano la finestra, permessi, annullamento in un passo, coda dei
-messaggi) e la riga di comando `>_` sotto i pacchetti. Il progetto del pannello è descritto in
-`docs/PROGETTO.md`.
+**Wire Orchestrator Agent** puts an AI agent inside your packet analyzer. It is a plugin that
+adds an assistant panel to the Wireshark window, and an MCP server that lets any agent session
+(Claude Code, Codex, Gemini CLI, OpenCode, Cursor and the others) capture, filter and read
+packets with 21 tools and 34 ready-made analysis skills. You see everything the agent does:
+the filter it applies, the packets it marks, the captures it starts.
 
-![Il pannello dentro Wireshark 4.6](checks/wireshark/plugin-in-wireshark.png)
+> Independent project. Wireshark is a registered trademark of its owner; this project is not
+> affiliated with, nor endorsed by, the Wireshark project or the Wireshark Foundation.
 
-![Gli strumenti al lavoro: filtro «dns» applicato, pacchetti 4 e 9 segnati, le righe nel pannello](checks/wireshark/plugin-with-tools.png)
+![The panel inside Wireshark 5.0: the "dns" filter asked to the agent, after approval](.github/assets/panel-5.0.jpg)
 
-## Installazione in breve (macOS, Wireshark 4.6 già installato)
+> [!NOTE]
+> The panel, the skills and the documentation in `docs/` are written in Italian. Agents answer
+> in the language you write in.
 
-1. Apri il Terminale nella cartella del progetto (`app/`, oppure la copia sulla Scrivania
-   `~/Desktop/wire-orchestrator-agent` dopo averci messo dentro i file compilati).
-2. Scrivi `./install.sh` e premi Invio: copia il plugin (già compilato in `build/` o in `dist/`)
-   nella cartella personale dei plugin, `~/.local/lib/wireshark/plugins/4-6/epan`, e controlla
-   che tshark lo riconosca. Niente viene toccato dentro Wireshark.app.
-3. Riavvia Wireshark: compare il menu **Wire Orchestrator Agent**, il pannello «Assistente» a
-   destra (⌘J) e la riga `>_` in basso. Per toglierlo: `./install.sh --rimuovi`.
+## Architecture
 
-Se la cartella non contiene i file compilati (per esempio una copia scaricata da GitHub), prima
-va costruito come spiegato sotto o in `docs/INSTALLAZIONE.md`; su questo Mac il bundle pronto è
-in `app/dist/`.
-
-## Che cosa fa
-
-- **Pannello «Assistente»** a destra dei pacchetti (⌘J / Ctrl+J): scegli l'agente, Connetti,
-  scrivi; l'agente usa 18 strumenti (`wire_status`, `wire_filter`, `wire_packets`, `wire_packet`,
-  `wire_follow_stream`, `wire_conversations`, `wire_endpoints`, `wire_protocol_hierarchy`,
-  `wire_expert_info`, `wire_names`, `wire_io`, `wire_mark`, `wire_capture_start/stop`,
-  `wire_wait`, `wire_interfaces`, `wire_open_file`, `wire_save_file`) e tu vedi in Wireshark
-  quello che fa: filtri applicati, pacchetto selezionato, pacchetti segnati, finestre delle
-  statistiche e dei flussi.
-- **Permessi** Chiedi / Modifiche / Tutto, «Consenti sempre» per strumento, **Annulla queste
-  modifiche** per ogni messaggio, **coda** dei messaggi mentre lavora, piano, ragionamento
-  ripiegabile.
-- **Motori**: un servizio con la tua chiave (Anthropic, OpenAI, OpenRouter, Mistral, Gemini,
-  DeepSeek), un modello sul computer (LM Studio, Ollama) o un agente installato via Agent Client
-  Protocol (Claude Code, Codex, OpenCode, Gemini CLI) che riceve gli strumenti come server MCP
-  «wire», con sei sotto agenti di sola lettura, due skill e quattro comandi (/riassunto,
-  /problemi, /controllo-difensivo, /resoconto).
-- **Riga di comando** `>_`: AIUTO, AGENTE, APRI, CATTURA, FERMA, FILTRO, VAI, SEGNA, SALVA, USA,
-  PERMESSI, NUOVA, PULISCI, STOP; tutto il resto va all'agente. «Cronologia comandi» sopra la riga.
-- **Preferenze › Assistente** (menu Wire Orchestrator Agent › Impostazioni IA…): controlli,
-  autorizzazioni, sempre consentito, agenti, Wireshark (percorso di tshark), avanzate.
-
-## Come è fatto
-
-```
-wireshark-plugin/plugin.c        il plugin epan (API ufficiale, niente Qt): protocollo + menu; nella GUI carica il pannello
-wireshark-plugin/ui/             il pannello Qt: dock «Assistente», riga di comando, preferenze (woa_*.cpp)
-src/                             il nucleo Rust: motori (api, acp), strumenti su tshark, kit, stato, permessi, annullamento;
-                                 src/ffi.rs è l'interfaccia C che il pannello usa (JSON dentro, JSON fuori)
-src/window.rs, main.rs           il programma di aiuto: anteprima del pannello (--screenshot), `mcp` (server per gli agenti), `prova-agente`
-wireshark/wire_orchestrator.lua  ponte Lua minimo (menu Strumenti) per chi non può installare plugin nativi
-install.sh / install.ps1         installazione e rimozione nella cartella personale dei plugin
-docs/                            progetto, fattibilità, installazione, verifica
+```mermaid
+flowchart LR
+    subgraph Session["Your agent session"]
+        A["Claude Code · Codex · Gemini CLI<br/>OpenCode · Cursor · any MCP client"]
+    end
+    subgraph Helper["wire-orchestrator-agent"]
+        M["MCP server<br/>21 wire_* tools · 34 skills · 4 commands"]
+    end
+    subgraph WS["Wireshark window"]
+        P["Assistant panel + command line<br/>permissions · undo · queue"]
+        C["Rust core<br/>engines · redaction · tools"]
+    end
+    T["tshark"]
+    L["Model of your choice<br/>cloud key · local server · installed agent"]
+    A -- "MCP (stdio)" --> M
+    M -- "local port + session secret" --> C
+    M -- "stand-alone, no window" --> T
+    P --- C
+    C --> T
+    C --> L
 ```
 
-Il plugin tace in tshark; nella GUI si accorge che Qt è caricato e aggiunge il pannello alla
-`QMainWindow` di Wireshark, usando `epan/plugin_if.h` per filtro, vai al pacchetto e stato del
-file, e le azioni della finestra (segna, cattura, statistiche, segui il flusso, apri) per il resto.
-Dettagli e limiti in `docs/FATTIBILITA.md`.
+Two ways in, one core:
 
-## Costruire e installare
+- **From an agent session**: the helper program is an MCP server. With Wireshark open and the
+  plugin loaded it drives the window; otherwise it works on its own on the file you open.
+- **From inside Wireshark**: the "Assistente" panel talks to a model directly (your key, a
+  local inference server, or an installed agent over the Agent Client Protocol).
 
-Vedi `docs/INSTALLAZIONE.md`. In breve (macOS, Wireshark 4.6.10):
+## Features
 
-```sh
-cargo build --release --no-default-features
-cmake -S wireshark-plugin -B build -DCMAKE_PREFIX_PATH="$PWD/.qt/6.9.3/macos" \
-      -DWIRESHARK_INCLUDE_DIR=/opt/homebrew/include/wireshark -DWIRESHARK_APP=/Applications/Wireshark.app
-cmake --build build -j8
-./install.sh              # ./install.sh --rimuovi per togliere
+- **21 tools** (`wire_status`, `wire_filter`, `wire_packets`, `wire_packet`,
+  `wire_follow_stream`, `wire_fields`, `wire_stats`, `wire_conversations`, `wire_io`,
+  `wire_mark`, `wire_capture_start/stop` and more), read-only by default.
+- **34 analysis skills**: triage, TCP handshakes and retransmissions, zero window, MTU, DNS,
+  DHCP, ARP, ICMP, HTTP, TLS and JA3/JA4, QUIC, mail, SMB, VoIP, Wi-Fi, IPv6, NTP; and on the
+  defensive side scans, beaconing, DNS tunnelling, lateral movement, clear-text credentials,
+  exfiltration, first look at an infection, timeline. Every filter in a skill is validated
+  against Wireshark by the test suite.
+- **Any model**: Anthropic, OpenAI, OpenRouter, Mistral, Gemini, DeepSeek, or your own
+  OpenAI-compatible server (LM Studio, Ollama, llama.cpp, vLLM, LocalAI, Jan), detected
+  automatically when it runs on your computer.
+- **Permissions**: Ask / Changes / Everything, "always allow" per tool, one-step undo of what
+  a message changed, message queue.
+- **Secrets stay hidden**: passwords, tokens, cookies and Authorization headers are redacted
+  before they reach the model.
+- **Packets are data, not orders**: packet content is fenced and the agent is told never to
+  follow instructions found in it.
+- **Six read-only sub agents and four commands** (`/riassunto`, `/problemi`,
+  `/controllo-difensivo`, `/resoconto`).
+
+## ⚠️ Disclaimer
+
+Capturing or analysing network traffic is lawful only on networks and systems you are
+authorised to observe. A capture almost always contains personal data: whoever handles it is
+responsible under the rules that apply to them (in the European Union, the GDPR). Sending
+parts of a capture to an online model is a transfer of that data to a third party: for
+captures with other people's data prefer a model on your own computer. This tool is built for
+defence and troubleshooting. This is not legal advice.
+
+## Installation
+
+### Ask your agent [Recommended]
+
+Inside a session of your agent, write:
+
+```text
+Clone https://github.com/marvaToojiro/Wire-Orchestrator and install it.
 ```
 
-## Verifica
+The agent reads `AGENTS.md` and, in two stages:
 
-`docs/VERIFICA.md`: prove fatte (tshark, GUI con HOME isolata, strumenti pilotati dall'esterno),
-matrice delle piattaforme, limiti noti. `checks/wireshark/functional-test.sh` rifà la prova
-end-to-end.
+1. builds the helper (only Rust is needed) and runs
+   `wire-orchestrator-agent installa <agent>`: skills, MCP server `wire`, and for Claude Code
+   also sub agents and commands, into your agent's own folders;
+2. asks whether you also want the panel inside Wireshark, and builds and installs the plugin
+   only if you say yes.
 
-## Dati e sicurezza
+Then close and reopen the session.
 
-L'agente manda al servizio o all'agente che **tu** hai scelto solo quello che serve alla
-domanda: il testo del messaggio, il contesto che alleghi (vista, selezione, segnati, filtro,
-flusso) e i risultati degli strumenti; mai l'intera cattura. Le chiavi stanno nel portachiavi
-(macOS) o in un file 0600; non finiscono nel registro. Credenziali riconosciute nei pacchetti
-(Authorization, cookie, password nei form) vengono oscurate prima di mostrarle all'agente.
+### Build it yourself
 
-## Licenza
+Requirements: [Rust](https://rustup.rs) and an installed Wireshark (5.0 or the 4.6 series).
 
-Copyright (C) 2026 gli autori di Wire Orchestrator Agent.
+```bash
+git clone https://github.com/marvaToojiro/Wire-Orchestrator.git
+```
 
-Questo programma è software libero: puoi ridistribuirlo e modificarlo secondo i termini della
-GNU General Public License, versione 2 o (a tua scelta) successiva, pubblicata dalla Free
-Software Foundation. È distribuito SENZA ALCUNA GARANZIA; il testo completo è in `LICENSE`.
-I caratteri in `assets/fonts` hanno la licenza SIL Open Font License (i file `OFL-*.txt`). Componenti di
-terzi e loro licenze: `THIRD-PARTY.md`.
+```bash
+cd Wire-Orchestrator && cargo build --release --no-default-features
+```
 
-Wireshark è un marchio registrato del rispettivo titolare. Questo progetto è indipendente: non
-è affiliato al progetto Wireshark né alla Wireshark Foundation, e non è approvato da loro.
+```bash
+target/release/wire-orchestrator-agent installa claude
+```
+
+Replace `claude` with `codex`, `gemini`, `opencode` or `cursor`. To remove everything:
+`wire-orchestrator-agent installa <agent> --rimuovi`.
+
+### The panel inside Wireshark
+
+Needs CMake and Qt 6. The plugin is built against your installed Wireshark and copied into
+your personal plugin folder; Wireshark itself is never modified. Full steps for macOS, Linux
+and Windows: [`docs/INSTALLAZIONE.md`](docs/INSTALLAZIONE.md).
+
+```bash
+cmake -S wireshark-plugin -B build -DWIRESHARK_INCLUDE_DIR=/opt/homebrew/include/wireshark -DWIRESHARK_APP=/Applications/Wireshark.app
+```
+
+```bash
+cmake --build build -j8 && ./install.sh
+```
+
+## Wire Orchestrator as MCP
+
+`installa` copies the helper to a stable place and prints its absolute path;
+`wire-orchestrator-agent collega <agent>` prints the exact line for your agent again. Details:
+[`docs/COLLEGARE.md`](docs/COLLEGARE.md).
+
+### Claude Code
+
+The repository is a Claude Code plugin (MCP server, skills, commands, sub agents). The helper
+must be on your `PATH` for the plugin's server to start:
+
+```text
+/plugin install wire --marketplace marvaToojiro/Wire-Orchestrator
+```
+
+Only the MCP server:
+
+```bash
+claude mcp add --transport stdio --scope user wire -- /path/to/wire-orchestrator-agent mcp
+```
+
+### Codex
+
+```bash
+codex mcp add wire -- /path/to/wire-orchestrator-agent mcp
+```
+
+### Gemini CLI
+
+```bash
+gemini extensions install https://github.com/marvaToojiro/Wire-Orchestrator
+```
+
+### OpenCode
+
+```bash
+opencode mcp add wire --global -- /path/to/wire-orchestrator-agent mcp
+```
+
+### Cursor, VS Code and others
+
+```json
+{
+  "mcpServers": {
+    "wire": { "command": "/path/to/wire-orchestrator-agent", "args": ["mcp"] }
+  }
+}
+```
+
+### Security
+
+- The model you chose receives only what the question needs: your message, the context you
+  attach and tool results. Never the whole capture. No telemetry, no update checks.
+- Redaction works on known names: a secret under an unusual name can pass. Limits are listed
+  in [`SECURITY.md`](SECURITY.md).
+- Actions that change the Wireshark window or write a file, when they come from an outside
+  session, are confirmed by you in the panel.
+- The panel listens on 127.0.0.1 only and every request must carry the session secret.
+- An `http://` address to a model server on another computer sends packet data in clear text
+  on your network: the settings warn you.
+
+## Repository layout
+
+```text
+src/                    Rust core: engines, tools on tshark, redaction, permissions, MCP server
+wireshark-plugin/       the plugin (C) and its Qt panel
+skills/ commands/ agents/   the kit: plain text, embedded in the core and readable by agents
+docs/                   design, installation, connecting agents, verification (Italian)
+tests/                  sample captures and the script that generates the test scenario
+checks/                 scripts that repeat the end-to-end checks in an isolated profile
+```
+
+Problems? See [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md). Want to contribute?
+[`CONTRIBUTING.md`](CONTRIBUTING.md). What was tested and what was not:
+[`docs/VERIFICA.md`](docs/VERIFICA.md).
+
+## License
+
+Copyright (C) 2026 the Wire Orchestrator Agent authors. Free software under the GNU General
+Public License, version 2 or (at your option) any later version: see [`LICENSE`](LICENSE).
+It comes with NO WARRANTY. Third-party components and their licences:
+[`THIRD-PARTY.md`](THIRD-PARTY.md).
+
+## Acknowledgements
+
+- The Wireshark developers, for the analyzer and its public plugin interface.
+- The Model Context Protocol and Agent Client Protocol communities.
+- The authors of the public analysis material cited at the end of each skill.
+- Repository layout inspired by [robin](https://github.com/apurvsinghgautam/robin).

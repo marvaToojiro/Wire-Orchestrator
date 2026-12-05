@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Start the installed Wireshark with a throw-away HOME that holds only this plugin (the person's
 # own Wireshark profile and plugins are never touched), opening the sample capture.
 # Usage: run-isolated.sh <home> [capture]

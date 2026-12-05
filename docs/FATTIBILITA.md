@@ -43,8 +43,9 @@ Wireshark**, come plugin installabile, su macOS, Windows e Linux.
 1. Nomi interni (`actionEditMarkSelected`, `actionCaptureStart`, `openCaptureFile`…): se una
    futura versione li cambia, quelle azioni smettono di funzionare; il resto (menu, filtro, vai a)
    resta sull'API ufficiale. La matrice in `docs/VERIFICA.md` dice su quali versioni è provato.
-2. Il plugin va ricompilato per ogni serie di Wireshark (4.6 → cartella `4-6`), come ogni plugin
-   epan; `plugin_want_major/minor` lo fanno rifiutare dalle altre.
+2. Il plugin va ricompilato per ogni serie di Wireshark (4.6 → cartella `4-6/epan`, 5.0 →
+   `5-0/ui`); `plugin_want_major/minor` lo fanno rifiutare dalle altre. Dalla 5.0 l'interfaccia
+   per i plugin (`plugin_if.h`) è in una libreria della sola finestra, e il plugin è di tipo «UI».
 3. Segnare un pacchetto usa la selezione: un pacchetto nascosto dal filtro corrente non si può
    segnare finché non torna visibile (il nucleo lo segna comunque nel proprio registro e lo
    propone al salvataggio).

@@ -263,7 +263,30 @@ impl Core {
             match rx.try_recv() {
                 Ok(Ok(models)) => {
                     let k = models.len();
-                    self.dock.form.note = Some((true, if k == 0 { "Il servizio risponde, ma non elenca modelli da chat.".into() } else { format!("Il servizio risponde: {k} modelli.") }));
+                    let mut note = if k == 0 { "Il servizio risponde, ma non elenca modelli da chat.".to_owned() } else if k == 1 { "Il servizio risponde: 1 modello.".to_owned() } else { format!("Il servizio risponde: {k} modelli.") };
+                    // The address that answered, when it isn't the one typed, takes its place.
+                    let fixed = self.dock.form.fixed_url.lock().unwrap_or_else(|e| e.into_inner()).take();
+                    let mut url = match &who {
+                        None => api::normalize_url(&self.dock.form.url),
+                        Some(id) => self.dock.api_agents.iter().find(|a| a.id == *id).map(|a| a.url.clone()).unwrap_or_default(),
+                    };
+                    if let Some(f) = fixed {
+                        note.push_str(&format!(" Indirizzo corretto in {f}."));
+                        match &who {
+                            None => self.dock.form.url = f.clone(),
+                            Some(id) => {
+                                if let Some(a) = self.dock.api_agents.iter_mut().find(|a| a.id == *id) {
+                                    a.url = f.clone();
+                                }
+                                self.dock.save(&self.sh.clone());
+                            }
+                        }
+                        url = f;
+                    }
+                    if let Some(w) = api::exposure_note(&url) {
+                        note.push_str(&format!(" {w}"));
+                    }
+                    self.dock.form.note = Some((true, note));
                     if who.is_none() && self.dock.form.model.trim().is_empty() {
                         self.dock.form.model = models.first().map(|m| m.0.clone()).unwrap_or_default();
                     }
@@ -441,7 +464,7 @@ impl Core {
                     "models_for": f.models_for,
                     "note": f.note.as_ref().map(|(ok, t)| json!({"ok": ok, "text": t})),
                     "checking": f.checking.is_some(),
-                    "found": f.found.iter().map(|(i, m)| json!({"preset": i, "name": api::PRESETS[*i].name, "models": m.len(), "first": m.first().map(|x| x.0.clone())})).collect::<Vec<_>>(),
+                    "found": f.found.iter().filter(|(i, _)| api::LOCAL_SERVERS.get(*i).is_some_and(|(_, url)| !d.api_agents.iter().any(|a| a.url.trim_end_matches('/') == *url))).map(|(i, m)| json!({"preset": i, "name": api::LOCAL_SERVERS[(*i).min(api::LOCAL_SERVERS.len() - 1)].0, "models": m.len(), "first": m.first().map(|x| x.0.clone())})).collect::<Vec<_>>(),
                 },
             },
         })
@@ -674,6 +697,8 @@ impl Core {
                 } else {
                     self.dock.form.open = false;
                     self.dock.form.key.clear();
+                    // A server started later is found the next time the settings open.
+                    self.dock.form.looked = false;
                 }
                 ok
             }
@@ -681,10 +706,19 @@ impl Core {
                 self.dock.focus_chat = false;
                 ok
             }
+            "plugin_dir" => {
+                let p = s(v, "path");
+                if !p.is_empty() {
+                    state::set_plugin_dir(PathBuf::from(p));
+                }
+                ok
+            }
             "transcript" => json!({"ok": true, "text": self.dock.transcript_text()}),
             "refresh_agents" => {
                 self.dock.checked = None;
                 self.dock.refresh_agents();
+                self.dock.form.looked = false;
+                self.dock.form.look_local();
                 ok
             }
             "prefs_apply" => {
@@ -779,13 +813,31 @@ impl Core {
                 self.add_agent(agent)
             }
             "agent_add_found" => {
-                let i = n(v, "preset").min(api::PRESETS.len() - 1);
-                let p = &api::PRESETS[i];
+                let i = n(v, "preset").min(api::LOCAL_SERVERS.len() - 1);
+                let (name, url) = api::LOCAL_SERVERS[i];
                 let agents = self.dock.api_agents.clone();
-                let name = p.name.split(" (").next().unwrap_or(p.name).to_owned();
                 let model = self.dock.form.found.iter().find(|(k, _)| *k == i).and_then(|(_, m)| m.first()).map(|m| m.0.clone()).unwrap_or_default();
-                let a = api::ApiAgent { id: api::new_id(&name, &agents), name, protocol: p.protocol.into(), url: p.url.into(), model, needs_key: false };
+                let a = api::ApiAgent { id: api::new_id(name, &agents), name: name.to_owned(), protocol: "openai".into(), url: url.into(), model, needs_key: false };
                 self.add_agent(a)
+            }
+            // A new address for an agent already there (the server moved, another port): the
+            // conversation with the old one ends, and the new one is checked at once.
+            "agent_url" => {
+                let id = s(v, "id");
+                let url = api::normalize_url(&s(v, "url"));
+                if url.is_empty() {
+                    self.dock.form.note = Some((false, "Serve l'indirizzo del servizio.".into()));
+                    return json!({"ok": false});
+                }
+                let Some(a) = self.dock.api_agents.iter_mut().find(|a| a.id == id) else { return json!({"ok": false}) };
+                a.url = url;
+                let a = a.clone();
+                if self.dock.choice().map(|c| c.id()).as_deref() == Some(format!("api:{id}").as_str()) {
+                    self.dock.disconnect();
+                }
+                self.dock.save(&sh);
+                self.dock.form.check(a, None, Some(id));
+                ok
             }
             "agent_check" => {
                 let id = s(v, "id");

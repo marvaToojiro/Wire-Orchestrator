@@ -1,13 +1,132 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Credentials seen on the wire are hidden before they reach the model: HTTP Authorization,
-//! Cookie and Set-Cookie values, PASS/AUTH/LOGIN lines of mail and FTP, in packet trees, bytes
-//! and followed streams.
+//! Cookie and Set-Cookie values, PASS/AUTH/LOGIN lines of mail and FTP, and the values of
+//! password, token and secret keys in forms, query strings and JSON, in packet trees, bytes,
+//! packet lists and followed streams.
 
 pub const HIDDEN: &str = "[nascosto]";
 
+/// Key names whose values are credentials (matched inside longer names too: `access_token`,
+/// `client_secret`, `passwordConfirm`).
+const SECRET_KEYS: [&str; 8] = ["password", "passwd", "pwd", "secret", "token", "api_key", "apikey", "api-key"];
+
+fn key_char(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || c == b'_' || c == b'-' || c == b'.'
+}
+
+/// Whether a key's name says its value is a credential.
+pub fn secret_key(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    SECRET_KEYS.iter().any(|k| n.contains(k))
+}
+
 /// Field names whose values are credentials.
 pub fn secret_field(abbr: &str, text: &str) -> bool {
-    matches!(abbr, "http.authorization" | "http.cookie" | "http.set_cookie" | "http.proxy_authorization" | "http.cookie_pair" | "http2.headers.authorization" | "http2.headers.cookie") || secret_text(text)
+    matches!(abbr, "http.authorization" | "http.cookie" | "http.set_cookie" | "http.proxy_authorization" | "http.cookie_pair" | "http2.headers.authorization" | "http2.headers.cookie")
+        || (matches!(abbr, "json.member" | "json.key" | "urlencoded-form.key") && secret_key(text))
+        || secret_text(text)
+}
+
+/// `key=value`, `key: value` and `"key": "value"` pairs whose key is a credential's name, with
+/// the value hidden: form bodies, query strings, JSON, Wireshark's `Form item: "k" = "v"`.
+pub fn pairs(t: &str) -> String {
+    let b = t.as_bytes();
+    let lower = t.to_ascii_lowercase();
+    let mut out = String::with_capacity(t.len());
+    let mut copied = 0usize;
+    let mut i = 0usize;
+    while i < b.len() {
+        let Some(k) = SECRET_KEYS.iter().find(|k| lower[i..].starts_with(*k)) else {
+            i += 1;
+            while i < b.len() && !t.is_char_boundary(i) {
+                i += 1;
+            }
+            continue;
+        };
+        // The end of the whole key name, then: closing quote, spaces, `=` or `:`, spaces, quote.
+        let mut j = i + k.len();
+        while j < b.len() && key_char(b[j]) {
+            j += 1;
+        }
+        let mut p = j;
+        if p < b.len() && (b[p] == b'"' || b[p] == b'\'') {
+            p += 1;
+        }
+        while p < b.len() && b[p] == b' ' {
+            p += 1;
+        }
+        if p >= b.len() || (b[p] != b'=' && b[p] != b':') {
+            i = j.max(i + 1);
+            continue;
+        }
+        p += 1;
+        while p < b.len() && b[p] == b' ' {
+            p += 1;
+        }
+        let quote = if p < b.len() && (b[p] == b'"' || b[p] == b'\'') { Some(b[p]) } else { None };
+        let start = if quote.is_some() { p + 1 } else { p };
+        let mut end = start;
+        match quote {
+            Some(q) => {
+                while end < b.len() && b[end] != q {
+                    end += if b[end] == b'\\' && end + 1 < b.len() { 2 } else { 1 };
+                }
+                end = end.min(b.len());
+            }
+            None => {
+                while end < b.len() && !matches!(b[end], b'&' | b';' | b',' | b' ' | b'\t' | b'}' | b')' | b'"' | b'\r' | b'\n') {
+                    end += 1;
+                }
+            }
+        }
+        if end > start && &t[start..end] != HIDDEN {
+            out.push_str(&t[copied..start]);
+            out.push_str(HIDDEN);
+            copied = end;
+        }
+        i = end.max(j);
+    }
+    out.push_str(&t[copied..]);
+    out
+}
+
+/// Fields whose whole value is a credential, or the material to recover one off line.
+const SECRET_FIELDS: [&str; 12] = ["telnet.data", "imap.request.password", "pop.request.data", "http.authbasic", "http2.headers.set_cookie", "snmp.community", "ldap.simple", "kerberos.cipher", "ntlmssp.auth.ntresponse", "ntlmssp.auth.lmresponse", "ntlmssp.ntlmserverchallenge", "smtp.auth.username"];
+
+/// Commands of mail and file transfer whose argument is a credential.
+pub fn secret_command(cmd: &str) -> bool {
+    matches!(cmd.trim().to_ascii_uppercase().as_str(), "PASS" | "ACCT" | "AUTH" | "APOP")
+}
+
+/// The value of one field as the model may see it (wire_fields): hidden when the field carries
+/// a credential by its name, otherwise cleaned like any line of packet text.
+pub fn field_value(abbr: &str, value: &str) -> String {
+    if value.trim().is_empty() {
+        return String::new();
+    }
+    let a = abbr.to_ascii_lowercase();
+    let last = a.rsplit('.').next().unwrap_or("");
+    if SECRET_FIELDS.contains(&a.as_str()) || a.starts_with("ntlmssp.ntlmv2_response") || secret_key(last) || secret_field(&a, value) {
+        return HIDDEN.to_owned();
+    }
+    // Raw bytes (tcp.payload, data.data…) are text in disguise: hidden whole when the text
+    // they spell carries a credential.
+    if let Some(text) = hex_text(value) {
+        if text.lines().any(|l| secret_text(l) || l.contains("PASS ") || pairs(l) != l) {
+            return HIDDEN.to_owned();
+        }
+    }
+    line(value)
+}
+
+/// The text a long run of hexadecimal digits spells, if the value is one.
+fn hex_text(value: &str) -> Option<String> {
+    let digits: Vec<u8> = value.bytes().filter(|c| *c != b':' && *c != b' ').collect();
+    if digits.len() < 16 || digits.len() % 2 != 0 || !digits.iter().all(u8::is_ascii_hexdigit) {
+        return None;
+    }
+    let bytes: Vec<u8> = digits.chunks(2).filter_map(|p| u8::from_str_radix(std::str::from_utf8(p).ok()?, 16).ok()).collect();
+    Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 pub fn secret_text(t: &str) -> bool {
@@ -21,7 +140,7 @@ pub fn line(t: &str) -> String {
         if let Some(p) = t.find("PASS ") {
             return format!("{}PASS {HIDDEN}", &t[..p]);
         }
-        return t.to_owned();
+        return pairs(t);
     }
     let trimmed = t.trim_start();
     let lead = &t[..t.len() - trimmed.len()];
@@ -83,5 +202,20 @@ mod tests {
         assert_eq!(line("GET / HTTP/1.1"), "GET / HTTP/1.1");
         let dump = hex_dump(b"Cookie: abc", &[(8, 3)], 64);
         assert!(dump.contains("Cookie: ***") && !dump.contains("abc"));
+    }
+
+    #[test]
+    fn form_and_json_credentials_are_hidden() {
+        assert_eq!(line("user=bob&password=hunter2&next=/home"), format!("user=bob&password={HIDDEN}&next=/home"));
+        assert_eq!(line("Form item: \"password\" = \"hunter2\""), format!("Form item: \"password\" = \"{HIDDEN}\""));
+        assert_eq!(line("{\"user\":\"bob\",\"access_token\": \"abc.def\",\"n\":1}"), format!("{{\"user\":\"bob\",\"access_token\": \"{HIDDEN}\",\"n\":1}}"));
+        assert_eq!(line("GET /cb?api_key=K123&x=1 HTTP/1.1"), format!("GET /cb?api_key={HIDDEN}&x=1 HTTP/1.1"));
+        assert_eq!(line("client_secret: s3cr3t"), format!("client_secret: {HIDDEN}"));
+        assert_eq!(line("{\"pwd\":\"a\\\"b\",\"k\":2}"), format!("{{\"pwd\":\"{HIDDEN}\",\"k\":2}}"));
+        // Words that only look like keys, and text with no pair, stay as they are.
+        assert_eq!(line("Token Ring frame"), "Token Ring frame");
+        assert_eq!(line("Segreto è la parola: città"), "Segreto è la parola: città");
+        assert_eq!(line("password="), "password=");
+        assert!(secret_field("json.member", "Member: password") && !secret_field("json.member", "Member: user"));
     }
 }

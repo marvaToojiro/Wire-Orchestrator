@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
 # End-to-end check of the plugin inside the real Wireshark: start Wireshark with a throw-away
 # HOME (run-isolated.sh), then drive the agent's core living inside it through the MCP helper
 # (`wire-orchestrator-agent mcp`, the same path an installed agent uses) and print every answer.

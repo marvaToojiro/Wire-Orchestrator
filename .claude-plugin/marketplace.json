@@ -1,0 +1,12 @@
+{
+  "name": "wire-orchestrator-agent",
+  "description": "Wire Orchestrator Agent: Wireshark guidato da un agente, con skill di analisi delle catture.",
+  "owner": { "name": "Wire Orchestrator Agent" },
+  "plugins": [
+    {
+      "name": "wire",
+      "source": "./",
+      "description": "Strumenti MCP per Wireshark, skill di analisi, comandi e sub agent."
+    }
+  ]
+}

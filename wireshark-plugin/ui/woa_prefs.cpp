@@ -470,6 +470,39 @@ void WoaPrefs::rebuildAgents(const QJsonObject &state)
         mh->addWidget(combo);
         mh->addStretch();
         cv->addWidget(mrow);
+        // Address: the server moved, or listens on another port.
+        if (urlFor_ == id) {
+            auto *urow = new QWidget;
+            auto *uh = new QHBoxLayout(urow);
+            uh->setContentsMargins(0, 0, 0, 0);
+            uh->setSpacing(6);
+            auto *url = new QLineEdit(a.value("url").toString());
+            url->setPlaceholderText("http://192.168.1.20:8000/v1");
+            url->setFont(plex(LABEL));
+            url->setFixedWidth(320);
+            uh->addWidget(url);
+            auto *save = btn("Salva e prova", "woaPrimary");
+            auto apply = [this, id, url] {
+                if (!url->text().trimmed().isEmpty()) {
+                    send_(QJsonObject{{"cmd", "agent_url"}, {"id", id}, {"url", url->text()}});
+                }
+                urlFor_.clear();
+                agentsKey_.clear();
+            };
+            connect(save, &QPushButton::clicked, apply);
+            connect(url, &QLineEdit::returnPressed, apply);
+            uh->addWidget(save);
+            auto *cancel = btn("Annulla");
+            connect(cancel, &QPushButton::clicked, [this] { urlFor_.clear(); agentsKey_.clear(); });
+            uh->addWidget(cancel);
+            uh->addStretch();
+            cv->addWidget(urow);
+            QTimer::singleShot(0, url, [url] { url->setFocus(); });
+        } else {
+            auto *change = btn("Cambia l'indirizzo", "woaSmall");
+            connect(change, &QPushButton::clicked, [this, id] { urlFor_ = id; agentsKey_.clear(); });
+            cv->addWidget(change, 0, Qt::AlignLeft);
+        }
         // Key.
         if (a.value("needs_key").toBool()) {
             if (keyFor_ == id) {
@@ -531,7 +564,7 @@ void WoaPrefs::rebuildAgents(const QJsonObject &state)
         rh->setSpacing(8);
         rh->addWidget(WoaItems::label("Non installati: " + names.join(", ") + ".", CAPTION, FAINT));
         auto *refresh = btn("Aggiorna", "woaSmall");
-        refresh->setToolTip("Cerca di nuovo gli agenti installati");
+        refresh->setToolTip("Cerca di nuovo gli agenti installati e i server di modelli accesi su questo computer");
         connect(refresh, &QPushButton::clicked, [this] { send_(QJsonObject{{"cmd", "refresh_agents"}}); });
         rh->addWidget(refresh);
         rh->addStretch();
@@ -544,7 +577,10 @@ void WoaPrefs::rebuildAgents(const QJsonObject &state)
         auto *rh = new QHBoxLayout(row);
         rh->setContentsMargins(0, 0, 0, 0);
         rh->setSpacing(8);
-        rh->addWidget(WoaItems::label(QString("Trovato su questo computer: %1 (%2 modelli)").arg(f.value("name").toString()).arg(f.value("models").toInt()), LABEL, SUCCESS));
+        int count = f.value("models").toInt();
+        auto *foundLabel = WoaItems::label(QString("Trovato su questo computer: %1 (%2)").arg(f.value("name").toString(), count == 1 ? QString("1 modello") : QString("%1 modelli").arg(count)), LABEL, SUCCESS);
+        foundLabel->setWordWrap(false);  // one line: the row has room, and a wrapped label squeezes into three
+        rh->addWidget(foundLabel);
         auto *add = btn("Aggiungi");
         connect(add, &QPushButton::clicked, [this, preset] { send_(QJsonObject{{"cmd", "agent_add_found"}, {"preset", preset}}); });
         rh->addWidget(add);
@@ -592,6 +628,8 @@ void WoaPrefs::rebuildAgents(const QJsonObject &state)
             grid("Nome", formName_);
             formUrl_ = new QLineEdit;
             formUrl_->setFont(plex(LABEL));
+            formUrl_->setPlaceholderText("es. http://localhost:8080/v1 oppure 192.168.1.20:8000");
+            formUrl_->setToolTip("L'indirizzo base del servizio. Per un server tuo (llama.cpp, vLLM, LM Studio, Ollama…) basta host e porta: «Prova» aggiunge /v1 se serve.");
             connect(formUrl_, &QLineEdit::textEdited, [this](const QString &t) { send_(QJsonObject{{"cmd", "form_set"}, {"url", t}}); });
             grid("Indirizzo", formUrl_);
             formProtocol_ = new QComboBox;
@@ -777,7 +815,8 @@ void WoaPrefs::apply(const QJsonObject &state)
     }
     // Agents: rebuilt when what they show changes.
     const QJsonObject form = prefs.value("form").toObject();
-    QString key = QString::number(prefs.value("api_agents").toArray().size()) + "|" + state.value("agent").toObject().value("id").toString() + "|" + QString::number(state.value("installed").toArray().size()) + "|" + QString::number(state.value("missing").toArray().size()) + "|" + QString::number(form.value("found").toArray().size()) + "|" + form.value("models_for").toString() + QString::number(form.value("models").toArray().size()) + "|" + (form.value("open").toBool() ? "f" : "-") + "|" + keyFor_;
+    QString key = QString::number(prefs.value("api_agents").toArray().size()) + "|" + state.value("agent").toObject().value("id").toString() + "|" + QString::number(state.value("installed").toArray().size()) + "|" + QString::number(state.value("missing").toArray().size()) + "|" + QString::number(form.value("found").toArray().size()) + "|" + form.value("models_for").toString() + QString::number(form.value("models").toArray().size()) + "|" + (form.value("open").toBool() ? "f" : "-") + "|" + keyFor_ + "|" + urlFor_;
+    for (const QJsonValue &av : prefs.value("api_agents").toArray()) key += "|" + av.toObject().value("url").toString();
     for (const QJsonValue &a : prefs.value("api_agents").toArray()) {
         QJsonObject o = a.toObject();
         key += o.value("id").toString() + o.value("name").toString() + o.value("model").toString() + o.value("key_state").toString() + ";";

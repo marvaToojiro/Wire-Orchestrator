@@ -35,10 +35,16 @@ eframe e le loro dipendenze, circa 300 pacchetti. Quasi tutti sono «MIT OR Apac
 sono solo Apache-2.0, che è compatibile con la GPL versione 3 ma non con la sola versione 2: il
 programma di aiuto compilato si ridistribuisce quindi secondo la GPL versione 3 o successiva.
 L'elenco completo con le versioni si ottiene con `cargo metadata` o `cargo license`.
+Le altre licenze presenti tra quei pacchetti, tutte permissive: BSD-2-Clause e BSD-3-Clause
+(`arrayref`, `tiny-skia`), ISC (`libloading`), Zlib (`foldhash`, `slotmap`, `zlib-rs`), BSL-1.0
+(`clipboard-win`, `error-code`, solo su Windows), Unicode-3.0 (`unicode-ident`). I caratteri
+predefiniti di egui (`epaint_default_fonts`) hanno le licenze SIL OFL 1.1 e Ubuntu Font Licence
+1.0. Nessun pacchetto ha una licenza che vieta la ridistribuzione o la limita all'uso non
+commerciale.
 
 ## Marchi
 
 Wireshark è un marchio registrato del rispettivo titolare; questo progetto è indipendente, non
 è affiliato al progetto Wireshark né alla Wireshark Foundation, non è approvato da loro e non ne
 usa il logo. Le schermate in
-`checks/wireshark/` mostrano la finestra di Wireshark solo per documentare il plugin.
+`.github/assets/` mostrano la finestra di Wireshark solo per documentare il plugin.

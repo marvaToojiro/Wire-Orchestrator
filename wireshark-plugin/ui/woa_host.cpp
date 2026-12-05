@@ -2,10 +2,12 @@
 #include "woa_host.h"
 
 #include <QAction>
+#include <QMenu>
 #include <QApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QMainWindow>
+#include <QMetaMethod>
 #include <QMetaObject>
 #include <QThread>
 #include <QWidget>
@@ -14,8 +16,14 @@
 #include <cstring>
 
 #include <glib.h>
+#include <ws_version.h>
+#if WIRESHARK_VERSION_MAJOR >= 5
+#include <plugin_if.h>
+#include <epan/cfile.h>
+#else
 #include <epan/plugin_if.h>
 #include <cfile.h>
+#endif
 
 WoaHost::WoaHost(QObject *parent) : QObject(parent) {}
 
@@ -72,6 +80,9 @@ QJsonObject WoaHost::handle(const QJsonObject &request)
     if (action == "ws_info") {
         return wsInfo();
     }
+    if (action == "caps") {
+        return caps();
+    }
     if (action == "apply_filter") {
         return QJsonObject{{"ok", applyFilter(request.value("filter").toString())}};
     }
@@ -85,8 +96,23 @@ QJsonObject WoaHost::handle(const QJsonObject &request)
         return QJsonObject{{"ok", openFile(request.value("path").toString())}};
     }
     if (action == "capture_start") {
-        bool ok = triggerAction("actionCaptureStart");
+        // With an interface: the window's own startCapture(QStringList) slot, which selects it
+        // (the plain action only starts on interfaces the person already selected, and says
+        // "No interface selected" otherwise). Without one, or where the slot is missing: the action.
+        const QString iface = request.value("interface").toString();
+        QMainWindow *mw = mainWindow();
+        bool ok = false;
+        if (mw && !iface.isEmpty()) {
+            ok = QMetaObject::invokeMethod(mw, "startCapture", Qt::DirectConnection, Q_ARG(QStringList, QStringList{iface}));
+        }
+        if (!ok) {
+            ok = triggerAction("actionCaptureStart");
+        }
         return QJsonObject{{"ok", ok}, {"error", ok ? "" : "Wireshark non ha l'azione di avvio della cattura."}};
+    }
+    if (action == "refresh_interfaces") {
+        // Wireshark started on a file hasn't listed the capture interfaces yet: this asks it to.
+        return QJsonObject{{"ok", triggerAction("actionCaptureRefreshInterfaces")}};
     }
     if (action == "capture_stop") {
         return QJsonObject{{"ok", triggerAction("actionCaptureStop")}};
@@ -94,7 +120,11 @@ QJsonObject WoaHost::handle(const QJsonObject &request)
     if (action == "follow") {
         // Wireshark's follow-stream dialog works on the selected packet: the core selects it first.
         bool tcp = request.value("tcp").toBool(true);
-        bool ok = triggerAction(tcp ? "actionAnalyzeFollowTCPStream" : "actionAnalyzeFollowUDPStream");
+        QAction *a = followAction(tcp);
+        bool ok = a && a->isEnabled();
+        if (ok) {
+            a->trigger();
+        }
         return QJsonObject{{"ok", ok}};
     }
     if (action == "stats") {
@@ -156,6 +186,40 @@ static void *read_number(frame_data *fd, void *)
     return fd ? reinterpret_cast<void *>(static_cast<intptr_t>(fd->num)) : nullptr;
 }
 
+// The window actions and the slot the plugin drives by name: those this Wireshark doesn't have.
+// An empty object until the main window exists (the core asks again).
+QJsonObject WoaHost::caps()
+{
+    QMainWindow *mw = mainWindow();
+    if (!mw) {
+        return {};
+    }
+    static const char *const names[] = {"actionEditMarkSelected", "actionCaptureStart", "actionCaptureStop",
+                                         "actionStatisticsConversations", "actionStatisticsEndpoints", "actionStatisticsProtocolHierarchy", "actionAnalyzeExpertInfo",
+                                         "actionStatisticsResolvedAddresses", "actionStatisticsIOGraph", "actionFileSaveAs"};
+    QJsonArray missing;
+    for (const char *n : names) {
+        if (!mw->findChild<QAction *>(QString::fromLatin1(n))) {
+            missing.append(QString::fromLatin1(n));
+        }
+    }
+    if (!followAction(true)) {
+        missing.append(QStringLiteral("actionAnalyzeFollowTCPStream"));
+    }
+    if (!followAction(false)) {
+        missing.append(QStringLiteral("actionAnalyzeFollowUDPStream"));
+    }
+    const QMetaObject *mo = mw->metaObject();
+    bool open = false;
+    for (int i = 0; i < mo->methodCount() && !open; ++i) {
+        open = mo->method(i).name() == "openCaptureFile";
+    }
+    if (!open) {
+        missing.append(QStringLiteral("openCaptureFile"));
+    }
+    return QJsonObject{{"missing", missing}};
+}
+
 QJsonObject WoaHost::wsInfo()
 {
     ws_info_t *info = nullptr;
@@ -199,6 +263,33 @@ bool WoaHost::gotoFrame(unsigned frame)
     }
     plugin_if_goto_frame(frame);
     return true;
+}
+
+// The "Follow › TCP Stream / UDP Stream" entry. Wireshark builds these entries at run time, one
+// per protocol that can be followed, without object names: the entry is found in the Follow menu
+// by the protocol's short name, which stays the same in every translation of "%1 Stream".
+QAction *WoaHost::followAction(bool tcp)
+{
+    QMainWindow *mw = mainWindow();
+    if (!mw) {
+        return nullptr;
+    }
+    if (auto *named = mw->findChild<QAction *>(QLatin1String(tcp ? "actionAnalyzeFollowTCPStream" : "actionAnalyzeFollowUDPStream"))) {
+        return named;
+    }
+    auto *menu = mw->findChild<QMenu *>(QStringLiteral("menuFollow"));
+    if (!menu) {
+        return nullptr;
+    }
+    const QString want = QLatin1String(tcp ? "TCP" : "UDP");
+    for (QAction *a : menu->actions()) {
+        QString text = a->text();
+        text.remove(QLatin1Char('&'));
+        if (text.split(QLatin1Char(' '), Qt::SkipEmptyParts).contains(want)) {
+            return a;
+        }
+    }
+    return nullptr;
 }
 
 bool WoaHost::triggerAction(const QString &objectName)

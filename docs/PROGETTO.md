@@ -30,8 +30,13 @@ annullamento», «Annulla queste modifiche», «Risposto in 21 s · costo»), me
 
 1. **Servizio con chiave** (`api`): HTTP via curl, protocollo Anthropic Messages o compatibile
    OpenAI (chat). Preset: Anthropic (claude-sonnet-5-5), OpenAI, OpenRouter, Mistral, Google
-   Gemini, DeepSeek, LM Studio (localhost:1234), Ollama (localhost:11434), «Altro, compatibile
-   OpenAI». Chiavi nel portachiavi di macOS o da variabili d'ambiente. Ciclo orchestratore con
+   Gemini, DeepSeek, LM Studio (localhost:1234), Ollama (localhost:11434), «Server personale o
+   altro servizio (compatibile OpenAI)»: un server di modelli proprio, su questo computer o su
+   un altro, senza chiave se non serve. L'indirizzo si scrive anche senza `http://` e senza
+   `/v1`: «Prova» lo completa e tiene quello che risponde; si cambia poi dalla scheda
+   dell'agente («Cambia l'indirizzo»). All'apertura delle impostazioni vengono cercati sul
+   computer i server più comuni (LM Studio, Ollama, llama.cpp o LocalAI, vLLM, Jan,
+   text-generation-webui, KoboldCpp) alle loro porte abituali. Chiavi nel portachiavi di macOS o da variabili d'ambiente. Ciclo orchestratore con
    strumenti, `squadra` (delega a un sotto agente) e `piano`.
 2. **Agente installato** (`acp`): Agent Client Protocol (JSON-RPC su stdio) con Claude Code
    (`npx @agentclientprotocol/claude-agent-acp`), Codex (`@agentclientprotocol/codex-acp`),
@@ -42,11 +47,12 @@ annullamento», «Annulla queste modifiche», «Risposto in 21 s · costo»), me
 ## 4. Strumenti (18) e kit
 
 `status, interfaces, capture_start, capture_stop, wait, open_file, save_file, filter, packets,
-packet, follow_stream, conversations, endpoints, protocol_hierarchy, expert_info, names, io, mark`
+packet, follow_stream, conversations, endpoints, protocol_hierarchy, expert_info, names, io,
+fields, stats, skill, mark`
 (tutti con il prefisso `wire_`). Kit: sei sotto agenti di sola lettura (inventario,
-dns, web-tls, prestazioni, anomalie, relatore), due skill (orchestrare-analisi,
-prove-nei-pacchetti), quattro comandi (/riassunto, /problemi, /controllo-difensivo, /resoconto);
-i sotto agenti possono usare solo i dieci strumenti di sola lettura.
+dns, web-tls, prestazioni, anomalie, relatore), 34 skill di analisi (cartella `skills/`),
+quattro comandi (/riassunto, /problemi, /controllo-difensivo, /resoconto);
+i sotto agenti possono usare solo i tredici strumenti di sola lettura.
 
 ## 5. Permessi, annullamento, coda
 

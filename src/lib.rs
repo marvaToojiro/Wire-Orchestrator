@@ -13,6 +13,7 @@ pub mod api;
 pub mod bridge;
 pub mod capture;
 pub mod check;
+pub mod connect;
 pub mod commands;
 pub mod dock;
 pub mod engine;
