@@ -103,6 +103,9 @@ if [ ! -f "$build/wire_orchestrator.so" ] || [ ! -f "$build/wire_orchestrator_ui
   exit 1
 fi
 mkdir -p "$dest/wire_orchestrator_ui"
+# Remove before copying: written over the old files in place, macOS keeps the old signature of
+# a library it has already loaded and kills Wireshark at the next start («Code Signature Invalid»).
+rm -f "$dest/wire_orchestrator.so" "$dest/wire_orchestrator_ui/$ui_lib" "$dest/wire_orchestrator_ui/wire-orchestrator-agent"
 cp "$build/wire_orchestrator.so" "$dest/"
 cp "$build/wire_orchestrator_ui/$ui_lib" "$dest/wire_orchestrator_ui/"
 echo "Installato in $dest"

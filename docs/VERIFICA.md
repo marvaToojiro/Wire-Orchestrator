@@ -332,3 +332,11 @@ Linux e Windows.
 Rilascio `v1.0.1`: porta questa correzione. Gli archivi del rilascio contengono solo il
 programma di aiuto e i documenti; il plugin del pannello si compila sempre dal codice, quindi
 la correzione arriva a chi compila da `main` o dal codice della `v1.0.1`.
+
+### Wireshark che non si apre dopo una reinstallazione (macOS)
+
+Capitato reinstallando il plugin con Wireshark aperto: `install.sh` scriveva i file nuovi sopra
+quelli vecchi e all'avvio successivo macOS chiudeva Wireshark con «Code Signature Invalid».
+Ora lo script toglie i file prima di copiarli. Provato: due installazioni di seguito in una
+cartella di prova danno ogni volta un file nuovo; dopo la riscrittura dei file Wireshark 5.0
+è ripartito con il pannello. Non provato di nuovo: la reinstallazione con Wireshark aperto.

@@ -41,6 +41,13 @@ stella a destra nella riga di comando in basso (è colorata quando il pannello �
 funzionano anche Cmd+J (Ctrl+J su Linux e Windows) e il menu Wire Orchestrator Agent. Da quando c'è quel pulsante il pannello chiuso non lampeggia più all'avvio, e solo
 tu puoi chiuderlo: se Wireshark lo nasconde per conto suo, torna da solo.
 
+## macOS: dopo aver reinstallato il plugin Wireshark non si apre
+
+Succedeva reinstallando il plugin con Wireshark aperto, fino alla 1.0.1: i file nuovi venivano
+scritti sopra quelli vecchi e macOS chiudeva Wireshark all'avvio («Code Signature Invalid» nel
+rapporto dell'arresto). Rimedio: `./install.sh --rimuovi`, poi di nuovo `./install.sh`. Lo
+script di adesso toglie i file vecchi prima di copiare i nuovi.
+
 ## Un server di modelli personale non risponde
 
 - In Preferenze › Assistente premi «Prova» sulla scheda dell'agente: il messaggio dice se il
