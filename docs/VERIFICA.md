@@ -187,7 +187,7 @@ chiamato `wire_status`, `wire_protocol_hierarchy`, `wire_conversations` e `wire_
 | macOS 26 arm64 | 4.6.10 (Qt 6.9.3) | ✔ | ✔ | ✔ (primo giro) | ✔ (primo giro) |
 | macOS x86_64 | 4.6.x | non provato (stessa ricetta) | – | – | – |
 | Windows 10/11 x86_64 | 4.6.x | non provato (`CMakeLists.txt` prevede `.dll`, `install.ps1`) | – | – | – |
-| Linux x86_64 (Fedora 43) | 4.6.x | lavoro CI scritto (`plugin-linux`), mai eseguito: il repository non è ancora su GitHub | – | – | – |
+| Linux x86_64 (Fedora 43) | 4.6.x | sì, nel lavoro `plugin-linux` di GitHub Actions | solo `tshark -G plugins` (il plugin viene riconosciuto); la finestra non è stata provata | – | Qt 6 della distribuzione |
 | Wireshark 4.4 o precedenti | – | no: `plugin_want_major/minor` e `proto_register_plugin` sono della 4.6; ricompilare contro le intestazioni della serie voluta | | | |
 
 ## 8. Limiti noti
@@ -281,8 +281,15 @@ Non provato:
 | `claude plugin validate .` | passa; un avviso: `CLAUDE.md` nella radice non viene caricato da un plugin (serve a chi clona il repository, non al plugin) |
 | Copia pulita dei soli file da pubblicare (141) in una cartella usa e getta | compilazione leggera da zero riuscita; `installa cursor` e `--rimuovi` su cartelle dirottate; server MCP: 21 strumenti, `wire_open_file`, `wire_skill`, `wire_stats` rispondono; `cargo test` 46 prove |
 
-Non provato: i flussi di GitHub Actions (`build.yml`, `release.yml`) girano solo dopo il
-caricamento; `/plugin install wire --marketplace …` e `gemini extensions install …`
+Dopo il caricamento, `build.yml` su GitHub Actions passa in tutti e cinque i lavori: nucleo e
+prove su macOS, Ubuntu e Windows; plugin compilato e riconosciuto da `tshark` su macOS e su
+Fedora 43. Il primo giro ha fatto emergere e correggere: i fine riga CR LF su Windows, che
+rompevano le skill incorporate (`.gitattributes`); `dladdr` senza `_GNU_SOURCE`, che impediva la
+compilazione del plugin su Linux; prove che davano per scontato `tshark`. Sul lavoro Ubuntu
+`tshark` non è installato (quello del server rifiuta di leggere i file della cartella di
+lavoro, causa non indagata): lì le prove che lo richiedono vengono saltate.
+
+Non provato: `release.yml` (parte solo con un'etichetta `v*`); `/plugin install wire --marketplace …` e `gemini extensions install …`
 dall'indirizzo vero; il repository usato come plugin richiede il programma nel `PATH`
 (`TROUBLESHOOTING.md`).
 
