@@ -1,5 +1,5 @@
 <div align="center">
-  <img src=".github/assets/logo.png" alt="Wire Orchestrator Agent logo" width="220">
+  <img src=".github/assets/logo.png" alt="Wire Orchestrator Agent logo" width="460">
   <h1>Wire Orchestrator Agent</h1>
   <p>
     <a href="https://github.com/marvaToojiro/Wire-Orchestrator/actions/workflows/build.yml"><img alt="Build" src="https://github.com/marvaToojiro/Wire-Orchestrator/actions/workflows/build.yml/badge.svg"></a>

@@ -1,5 +1,5 @@
 <div align="center">
-  <img src=".github/assets/logo.png" alt="Wire Orchestrator Agent" width="160">
+  <img src=".github/assets/logo.png" alt="Wire Orchestrator Agent" width="460">
   <h1>Wire Orchestrator Agent</h1>
   <p><a href="README.md">English</a> · <b>Italiano</b></p>
 </div>
