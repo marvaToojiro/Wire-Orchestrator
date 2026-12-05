@@ -288,6 +288,11 @@ fn private_copy(file: &Path) -> Result<PathBuf, String> {
     }
     let mut list = COPIES.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(i) = list.iter().position(|c| c.0 == file) {
+        // Two readers of the same file at once: the second takes the copy the first one made,
+        // and must not remove it under the first one's tshark.
+        if list[i].1 == len && list[i].2 == date && list[i].3.is_file() {
+            return Ok(list[i].3.clone());
+        }
         let _ = std::fs::remove_file(&list[i].3);
         list.remove(i);
     }
@@ -968,6 +973,8 @@ mod tests {
         let copy = private_copy(&file).unwrap();
         assert_eq!(std::fs::read(&copy).unwrap(), b"first");
         assert_eq!(known_copy(&file), Some(copy.clone()));
+        // A second reader of the unchanged file gets the same copy, not a new one.
+        assert_eq!(private_copy(&file).unwrap(), copy);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
