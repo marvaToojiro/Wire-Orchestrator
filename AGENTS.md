@@ -14,6 +14,9 @@ programma. Non installa niente dentro Wireshark.
 
 1. Controlla che ci sia Rust: `cargo --version`. Se manca, fermati e chiedi alla persona se
    vuole installarlo (https://rustup.rs): non installarlo di tua iniziativa.
+   In alternativa, senza Rust: il programma già compilato per macOS arm64, Linux x86_64 e
+   Windows x86_64 è allegato all'ultimo rilascio (https://github.com/marvaToojiro/Wire-Orchestrator/releases/latest);
+   scaricalo solo se la persona è d'accordo, poi passa al punto 3 usando quel programma.
 2. Nella cartella del repository compila il programma di aiuto. Serve solo Rust, niente Qt e
    niente CMake:
 

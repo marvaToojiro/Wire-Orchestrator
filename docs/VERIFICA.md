@@ -296,8 +296,12 @@ Prove fatte dopo il caricamento:
 | `claude plugin marketplace add marvaToojiro/Wire-Orchestrator` e `claude plugin install wire@wire-orchestrator-agent` in una cartella di Claude Code usa e getta | marketplace aggiunto dall'indirizzo vero, plugin installato e attivo: 34 skill, 6 sub agent, 4 comandi, dichiarazione del server `wire` |
 | `tshark` su Ubuntu 26.04 che rifiuta i file («You don't have permission to read the file») | causa trovata: Ubuntu confina `tshark` con un profilo AppArmor che gli lascia leggere solo le cartelle temporanee; in `/tmp` lo stesso file si legge, nella cartella personale no, nemmeno da root. Rimedio nel programma (`src/tshark.rs`): una cattura che il programma può leggere e `tshark` no viene letta da una copia privata nella cartella temporanea (cartella 0700), rifatta solo se il file cambia. Prova automatica `a_capture_tshark_cannot_reach_is_read_from_a_private_copy`; sul lavoro Ubuntu di GitHub le prove con `tshark` passano attraverso questa copia |
 
-Non provato: il passo di `release.yml` che allega gli archivi a un rilascio (parte solo con
-un'etichetta `v*`); una sessione di Claude Code che avvia il server del plugin installato dal
+Il rilascio `v1.0.0` è stato poi pubblicato con l'etichetta: `release.yml` ha compilato e
+allegato i tre archivi (macOS arm64, Linux x86_64, Windows x86_64). I programmi non sono
+firmati: macOS e Windows possono chiedere conferma al primo avvio.
+
+Non provato: i programmi del rilascio scaricati e avviati su un computer diverso dai server
+di GitHub; una sessione di Claude Code che avvia il server del plugin installato dal
 marketplace (serve l'accesso all'account e il programma nel `PATH`); `gemini extensions
 install …` (Gemini CLI non è installato qui); il pannello su Windows (non c'è un lavoro che
 compili il plugin su Windows); una cattura dal vivo su Ubuntu, dove lo stesso profilo potrebbe

@@ -125,6 +125,12 @@ target/release/wire-orchestrator-agent installa claude
 Replace `claude` with `codex`, `gemini`, `opencode` or `cursor`. To remove everything:
 `wire-orchestrator-agent installa <agent> --rimuovi`.
 
+### Without Rust
+
+Download the helper for your system from the [latest release](https://github.com/marvaToojiro/Wire-Orchestrator/releases/latest) (macOS arm64, Linux
+x86_64, Windows x86_64), unpack it and run `wire-orchestrator-agent installa <agent>`. The
+binaries are not signed: macOS and Windows may ask for confirmation the first time.
+
 ### The panel inside Wireshark
 
 Needs CMake and Qt 6. The plugin is built against your installed Wireshark and copied into

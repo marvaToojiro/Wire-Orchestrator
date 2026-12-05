@@ -31,6 +31,11 @@ della serie installata.
 Una copia scaricata da GitHub non contiene i file compilati: prima va costruita come spiegato
 sotto o in `docs/INSTALLAZIONE.md`.
 
+Senza Rust: il programma di aiuto già compilato (macOS arm64, Linux x86_64, Windows x86_64) è
+allegato all'[ultimo rilascio](https://github.com/marvaToojiro/Wire-Orchestrator/releases/latest); scompattalo ed esegui
+`wire-orchestrator-agent installa <agente>`. I programmi non sono firmati: macOS e Windows
+possono chiedere conferma al primo avvio.
+
 ## Che cosa fa
 
 - **Pannello «Assistente»** a destra dei pacchetti (⌘J / Ctrl+J): scegli l'agente, Connetti,
