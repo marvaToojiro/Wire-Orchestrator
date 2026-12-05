@@ -1148,7 +1148,8 @@ mod tests {
         }
         // Relative paths and overwriting are refused before anything is written.
         assert!(call(&sh, "wire_save_file", &json!({"path": "x.pcapng"})).is_err_and(|e| e.contains("assoluto")));
-        assert!(call(&sh, "wire_save_file", &json!({"path": "/tmp/x.txt"})).is_err_and(|e| e.contains(".pcapng")));
+        // An absolute path on this system ("/tmp/…" is not one on Windows).
+        assert!(call(&sh, "wire_save_file", &json!({"path": std::env::temp_dir().join("x.txt")})).is_err_and(|e| e.contains(".pcapng")));
         assert!(call(&sh, "wire_save_file", &json!({"path": sample})).is_err_and(|e| e.contains("esiste già")));
     }
 

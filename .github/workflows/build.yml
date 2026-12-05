@@ -16,10 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       # With tshark the tests also check the tools and every filter the skills name; without it
-      # (Windows here) those checks are skipped.
-      - name: tshark (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y tshark
+      # those checks are skipped. On Linux the tests with tshark run in the plugin job (Fedora):
+      # the tshark of the Ubuntu runner refuses to read files in the work folder.
       - name: tshark (macOS)
         if: runner.os == 'macOS'
         run: brew install wireshark
