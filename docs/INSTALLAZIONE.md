@@ -44,7 +44,8 @@ portachiavi (macOS) o in `keys.json` con permessi 0600.
 - Qt 6, di una versione **non più recente** di quella con cui è costruito il Wireshark installato
   (4.6.10 → Qt 6.9.3; Wireshark 5.0.0 usa Qt 6.12.1, e il pannello compilato con Qt 6.9.3 ci
   gira: provato).
-  Su macOS: `pip3 install aqtinstall && aqt install-qt mac desktop 6.9.3 --outputdir .qt`.
+  Su macOS, in un ambiente virtuale (il Python di Homebrew rifiuta i pacchetti installati fuori):
+  `python3 -m venv .aqt-venv && .aqt-venv/bin/pip install aqtinstall && .aqt-venv/bin/python -m aqt install-qt mac desktop 6.9.3 --outputdir .qt`.
   Il pannello si collega ai framework dentro Wireshark.app: Qt serve solo per compilare.
 - GLib (`glib-2.0`), già presente con Wireshark/Homebrew.
 

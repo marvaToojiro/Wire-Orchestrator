@@ -13,3 +13,4 @@
 /checks/wireshark/plugin-ui-tree.json
 *.log
 .DS_Store
+/.aqt-venv/

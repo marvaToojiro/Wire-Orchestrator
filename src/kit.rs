@@ -456,6 +456,9 @@ mod tests {
                 }
             }
         }
+        // Fields a skill declares as existing in one series only («Solo 5.0: …», «Solo 4.6: …»):
+        // with a single Wireshark installed, the other series' fields can't be checked.
+        let one_series: std::collections::HashSet<&str> = skills().iter().flat_map(|p| p.text.lines().filter(|l| l.contains("Solo 5.0") || l.contains("Solo 4.6")).flat_map(|l| l.split('`').skip(1).step_by(2))).collect();
         if !installed.is_empty() {
             let all: Vec<(String, &str)> = filters.into_iter().collect();
             let wrong = std::sync::Mutex::new(Vec::new());
@@ -470,6 +473,9 @@ mod tests {
                             continue;
                         }
                         if let Some(e) = tries.iter().flat_map(|t| installed.iter().map(move |ws| ws.validate_filter(t).err())).reduce(|a, b| a.and(b)).flatten() {
+                            if installed.len() < 2 && one_series.contains(f.as_str()) {
+                                continue;
+                            }
                             wrong.lock().unwrap().push(format!("{skill}: filtro o campo non valido «{f}» ({})", e.lines().next().unwrap_or("")));
                         }
                     });

@@ -1141,7 +1141,11 @@ mod tests {
         assert!(status.contains("non lascia fare al plugin") && status.contains("segnare i pacchetti") && status.contains("aprire un file"), "{status}");
         let sample = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/sample.pcapng");
         assert!(call(&sh, "wire_open_file", &json!({"path": sample})).is_err_and(|e| e.contains("File › Apri")));
-        assert!(call(&sh, "wire_capture_start", &json!({})).is_err_and(|e| e.contains("menu Cattura")));
+        // Listing the interfaces needs tshark: on a computer without Wireshark this part is skipped.
+        if sh.tools().is_ok() {
+            // An interface is named: a computer with none to list (a container) still gets here.
+            assert!(call(&sh, "wire_capture_start", &json!({"interface": "en0"})).is_err_and(|e| e.contains("menu Cattura")));
+        }
         // Relative paths and overwriting are refused before anything is written.
         assert!(call(&sh, "wire_save_file", &json!({"path": "x.pcapng"})).is_err_and(|e| e.contains("assoluto")));
         assert!(call(&sh, "wire_save_file", &json!({"path": "/tmp/x.txt"})).is_err_and(|e| e.contains(".pcapng")));
@@ -1153,6 +1157,9 @@ mod tests {
     #[test]
     fn a_capture_wireshark_did_not_start_is_told() {
         let sh = Shared::new(true);
+        if sh.tools().is_err() {
+            return; // no tshark on this computer: nothing to list the interfaces with
+        }
         sh.set_host(std::sync::Arc::new(|req: &Value| match req.get("action").and_then(Value::as_str) {
             Some("caps") => json!({"missing": []}),
             Some("ws_info") => json!({"file": "", "count": 0, "frame": 0, "filter": "", "capturing": false}),

@@ -15,6 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      # With tshark the tests also check the tools and every filter the skills name; without it
+      # (Windows here) those checks are skipped.
+      - name: tshark (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y tshark
+      - name: tshark (macOS)
+        if: runner.os == 'macOS'
+        run: brew install wireshark
       - name: Build the core (static library) and the helper
         run: |
           cargo build --release --no-default-features
@@ -35,8 +43,10 @@ jobs:
         run: brew install wireshark glib cmake
       - name: Qt 6.9.3 (the version Wireshark 4.6 is built with)
         run: |
-          pip3 install --user aqtinstall
-          python3 -m aqt install-qt mac desktop 6.9.3 --outputdir .qt
+          # A virtual environment: the runner's Python refuses packages installed outside one.
+          python3 -m venv .aqt-venv
+          .aqt-venv/bin/pip install aqtinstall
+          .aqt-venv/bin/python -m aqt install-qt mac desktop 6.9.3 --outputdir .qt
       - name: Core
         run: cargo build --release --no-default-features
       - name: Plugin

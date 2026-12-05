@@ -1,0 +1,8 @@
+# Text files keep LF on every system: the skills, commands and agents are embedded in the
+# program and installed as they are, and their front matter must not gain CR on Windows.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ttf binary
+*.pcap binary
+*.pcapng binary
