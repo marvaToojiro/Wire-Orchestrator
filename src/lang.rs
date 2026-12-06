@@ -30,6 +30,10 @@ fn of_locale(name: &str) -> u8 {
 /// The system's language: WOA_LANG, then the usual locale variables, then (macOS) the
 /// language chosen in System Settings. English when nothing says otherwise.
 fn system() -> u8 {
+    // Tests were written on the Italian texts: they must not depend on the machine they run on.
+    if cfg!(test) {
+        return IT;
+    }
     for var in ["WOA_LANG", "LC_ALL", "LC_MESSAGES", "LANG"] {
         if let Ok(v) = std::env::var(var) {
             let l = of_locale(&v);
@@ -71,8 +75,8 @@ pub fn set_host_locale(name: &str, pref: &str) {
 fn current() -> u8 {
     match CURRENT.load(Ordering::Relaxed) {
         UNSET => {
-            // Tests were written on the Italian texts; a program that never chose asks the system.
-            let l = if cfg!(test) { IT } else { system() };
+            // A program that never chose asks the system.
+            let l = system();
             CURRENT.store(l, Ordering::Relaxed);
             l
         }
