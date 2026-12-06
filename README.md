@@ -237,4 +237,3 @@ It comes with NO WARRANTY. Third-party components and their licences:
 - The Wireshark developers, for the analyzer and its public plugin interface.
 - The Model Context Protocol and Agent Client Protocol communities.
 - The authors of the public analysis material cited at the end of each skill.
-- Repository layout inspired by [robin](https://github.com/apurvsinghgautam/robin).
