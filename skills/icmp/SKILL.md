@@ -1,59 +1,59 @@
 ---
 name: icmp
-description: "Legge i messaggi ICMP di una cattura (ping e tempi, destinazione non raggiungibile e suoi codici, TTL scaduto e traceroute, redirect, «fragmentation needed»; cenno a ICMPv6 e Neighbor Discovery). Da usare quando qualcuno chiede «perché il ping non risponde?», «che cosa vuol dire questo unreachable?», «dove si ferma il traceroute?», «c'è un problema di MTU?»."
+description: "Reads the ICMP messages of a capture (ping and its times, destination unreachable and its codes, TTL exceeded and traceroute, redirects, «fragmentation needed»; a note on ICMPv6 and Neighbor Discovery). Use it when someone asks «why does the ping not answer?», «what does this unreachable mean?», «where does the traceroute stop?», «is there an MTU problem?»."
 ---
 
-## Quando usarla
-Ping che fallisce o è lento, connessioni rifiutate o bloccate, trasferimenti che si piantano dopo l'apertura, sospetto di percorso sbagliato.
-ICMP è il modo in cui la rete dice che cosa non va: conviene guardarlo anche quando il problema dichiarato riguarda TCP o UDP.
-Non serve se nella cattura non c'è ICMP (molti firewall lo scartano: l'assenza non prova che vada tutto bene).
+## When to use it
+A ping that fails or is slow, connections refused or blocked, transfers that hang after opening, a suspected wrong path.
+ICMP is how the network says what is wrong: it is worth a look even when the declared problem is about TCP or UDP.
+It is not for a capture without ICMP (many firewalls drop it: its absence does not prove that all is well).
 
-## Procedura
-1. `wire_protocol_hierarchy`, poi `wire_fields {fields: ["icmp.type", "icmp.code"], filter: "icmp", group: true}`: quali messaggi ci sono e quanti.
-2. Ping: `wire_stats {kind: "icmp"}` dà richieste, risposte, perdita e tempi minimo, medio e massimo. Per il dettaglio: `wire_fields {fields: ["ip.src", "icmp.seq", "icmp.resptime"], filter: "icmp.type == 0"}`. `icmp.resptime` è in millisecondi. In rete locale ci si aspetta meno di qualche millisecondo; conta soprattutto se il tempo è stabile o salta.
-3. Richieste senza risposta: `wire_packets {filter: "icmp.type == 8 && !icmp.resp_in"}`. Guarda se le perdite sono sparse (linea disturbata, limite di frequenza) o continue (host spento o filtro).
-4. Non raggiungibile: `wire_fields {fields: ["ip.src", "icmp.code", "ip.dst"], filter: "icmp.type == 3", group: true}`. `ip.src` qui è chi segnala l'errore; il primo `ip.dst` è chi lo riceve.
-5. Apri un esempio con `wire_packet {number}`: dentro il messaggio c'è l'inizio del pacchetto originale (intestazione IP e primi 8 byte), quindi si leggono destinazione, protocollo e porte del tentativo fallito. Collega l'errore al flusso giusto con quelle porte.
-6. MTU: `wire_fields {fields: ["ip.src", "icmp.mtu"], filter: "icmp.type == 3 && icmp.code == 4"}`. Il router dice che il pacchetto è troppo grande e non si può frammentare, e indica la misura massima. Verifica se dopo il mittente manda pacchetti più piccoli. Se la connessione si apre e poi si blocca sui pacchetti grandi, e questi messaggi non ci sono, sospetta un firewall che li scarta.
-7. Traceroute: `wire_fields {fields: ["ip.src", "icmp.code"], filter: "icmp.type == 11", group: true}`. Ogni mittente è un router del percorso. Per l'ordine dei salti guarda il TTL delle sonde: `wire_fields {fields: ["ip.ttl", "ip.dst"], filter: "ip.ttl < 30 && (icmp.type == 8 || udp.dstport >= 33434)", limit: 200}`. Le sonde partono con TTL 1, 2, 3… e la fine è una risposta di ping o un «porta non raggiungibile» dalla destinazione.
-8. Redirect: `wire_fields {fields: ["ip.src", "icmp.redir_gw", "icmp.code"], filter: "icmp.type == 5", group: true}`. Il gateway dice all'host di usare un altro router (`icmp.redir_gw`) sulla stessa rete. Controlla che chi lo manda sia davvero il gateway dell'host.
-9. ICMPv6, se c'è IPv6: `wire_fields {fields: ["icmpv6.type", "icmpv6.code"], filter: "icmpv6", group: true}`. Tipi 133–137 sono Neighbor Discovery, 1 non raggiungibile, 2 pacchetto troppo grande, 3 tempo scaduto, 128/129 ping.
-10. `wire_mark` sui messaggi che spiegano il guasto (il primo unreachable, il «fragmentation needed», l'ultimo salto che risponde) e `wire_filter {filter: "icmp.type == 3 || icmp.type == 11 || icmp.type == 5"}` per mostrarli.
+## Procedure
+1. `wire_protocol_hierarchy`, then `wire_fields {fields: ["icmp.type", "icmp.code"], filter: "icmp", group: true}`: which messages there are and how many.
+2. Ping: `wire_stats {kind: "icmp"}` gives requests, replies, loss and minimum, mean and maximum times. For the detail: `wire_fields {fields: ["ip.src", "icmp.seq", "icmp.resptime"], filter: "icmp.type == 0"}`. `icmp.resptime` is in milliseconds. On a local network less than a few milliseconds is expected; what counts most is whether the time is stable or jumps.
+3. Requests without a reply: `wire_packets {filter: "icmp.type == 8 && !icmp.resp_in"}`. Look at whether the losses are scattered (noisy line, rate limit) or continuous (host off or filter).
+4. Unreachable: `wire_fields {fields: ["ip.src", "icmp.code", "ip.dst"], filter: "icmp.type == 3", group: true}`. `ip.src` here is who reports the error; the first `ip.dst` is who receives it.
+5. Open an example with `wire_packet {number}`: inside the message there is the start of the original packet (IP header and first 8 bytes), so you can read destination, protocol and ports of the failed attempt. Tie the error to the right flow with those ports.
+6. MTU: `wire_fields {fields: ["ip.src", "icmp.mtu"], filter: "icmp.type == 3 && icmp.code == 4"}`. The router says the packet is too big and cannot be fragmented, and gives the maximum size. Check whether the sender then sends smaller packets. If the connection opens and then stalls on large packets, and these messages are not there, suspect a firewall dropping them.
+7. Traceroute: `wire_fields {fields: ["ip.src", "icmp.code"], filter: "icmp.type == 11", group: true}`. Each sender is a router of the path. For the order of the hops look at the TTL of the probes: `wire_fields {fields: ["ip.ttl", "ip.dst"], filter: "ip.ttl < 30 && (icmp.type == 8 || udp.dstport >= 33434)", limit: 200}`. The probes start with TTL 1, 2, 3… and the end is a ping reply or a «port unreachable» from the destination.
+8. Redirect: `wire_fields {fields: ["ip.src", "icmp.redir_gw", "icmp.code"], filter: "icmp.type == 5", group: true}`. The gateway tells the host to use another router (`icmp.redir_gw`) on the same network. Check that whoever sends it really is the host's gateway.
+9. ICMPv6, if there is IPv6: `wire_fields {fields: ["icmpv6.type", "icmpv6.code"], filter: "icmpv6", group: true}`. Types 133–137 are Neighbor Discovery, 1 unreachable, 2 packet too big, 3 time exceeded, 128/129 ping.
+10. `wire_mark` on the messages that explain the fault (the first unreachable, the «fragmentation needed», the last hop that answers) and `wire_filter {filter: "icmp.type == 3 || icmp.type == 11 || icmp.type == 5"}` to show them.
 
-## Filtri e campi
-- `icmp.type == 8` richiesta di ping, `icmp.type == 0` risposta; `icmp.seq`, `icmp.ident` — numero d'ordine e identificativo.
-- `icmp.resptime > 100` — risposte oltre 100 ms; `icmp.resp_in` — pacchetto della risposta; `icmp.resp_not_found` — avviso «nessuna risposta vista».
-- `icmp.type == 3` — destinazione non raggiungibile. Codici: 0 rete, 1 host, 2 protocollo, 3 porta, 4 frammentazione necessaria, 9 e 10 rete o host vietati, 13 comunicazione vietata dall'amministratore.
-- `icmp.type == 3 && icmp.code == 3` — porta chiusa (la risposta normale a UDP verso una porta senza servizio).
-- `icmp.type == 3 && icmp.code in {9, 10, 13}` — blocco per regola (firewall o lista di accesso).
-- `icmp.type == 3 && icmp.code == 4`, `icmp.mtu` — pacchetto troppo grande e misura consentita; `ip.flags.df == 1` — pacchetti con divieto di frammentazione.
-- `icmp.type == 11` — tempo scaduto: codice 0 TTL finito in transito, codice 1 ricomposizione dei frammenti scaduta.
-- `icmp.type == 5`, `icmp.redir_gw` — redirect e router suggerito.
-- `ip.ttl == 1`, `ip.ttl < 5`, `udp.dstport >= 33434 && udp.dstport <= 33534` — sonde di traceroute (quelle UDP usano di solito queste porte).
-- `icmp.type == 8 && data.len > 64` — ping con carico insolitamente grande.
-- `icmpv6.type in {133, 134, 135, 136, 137}` — Neighbor Discovery; `icmpv6.nd.ns.target_address`, `icmpv6.nd.na.target_address` — indirizzo cercato o annunciato; `icmpv6.nd.ra.router_lifetime`, `icmpv6.opt.prefix` — annunci dei router.
-- `icmpv6.type == 2`, `icmpv6.mtu` — pacchetto troppo grande su IPv6; `icmpv6.resptime` — tempo del ping su IPv6 (ms).
+## Filters and fields
+- `icmp.type == 8` ping request, `icmp.type == 0` reply; `icmp.seq`, `icmp.ident` — sequence number and identifier.
+- `icmp.resptime > 100` — replies above 100 ms; `icmp.resp_in` — packet of the reply; `icmp.resp_not_found` — the «no response seen» note.
+- `icmp.type == 3` — destination unreachable. Codes: 0 network, 1 host, 2 protocol, 3 port, 4 fragmentation needed, 9 and 10 network or host prohibited, 13 communication administratively prohibited.
+- `icmp.type == 3 && icmp.code == 3` — closed port (the normal answer to UDP towards a port without a service).
+- `icmp.type == 3 && icmp.code in {9, 10, 13}` — blocked by rule (firewall or access list).
+- `icmp.type == 3 && icmp.code == 4`, `icmp.mtu` — packet too big and allowed size; `ip.flags.df == 1` — packets with fragmentation forbidden.
+- `icmp.type == 11` — time exceeded: code 0 TTL ran out in transit, code 1 fragment reassembly timed out.
+- `icmp.type == 5`, `icmp.redir_gw` — redirect and suggested router.
+- `ip.ttl == 1`, `ip.ttl < 5`, `udp.dstport >= 33434 && udp.dstport <= 33534` — traceroute probes (the UDP ones usually use these ports).
+- `icmp.type == 8 && data.len > 64` — ping with an unusually large payload.
+- `icmpv6.type in {133, 134, 135, 136, 137}` — Neighbor Discovery; `icmpv6.nd.ns.target_address`, `icmpv6.nd.na.target_address` — address looked for or advertised; `icmpv6.nd.ra.router_lifetime`, `icmpv6.opt.prefix` — router advertisements.
+- `icmpv6.type == 2`, `icmpv6.mtu` — packet too big on IPv6; `icmpv6.resptime` — ping time on IPv6 (ms).
 
-## Come leggere i risultati
-- Codici 0 e 1 vengono da un router: non ha una strada o l'host non risponde ad ARP. Codici 2 e 3 vengono dall'host stesso: è acceso, ma lì quel servizio non c'è.
-- Codici 9, 10, 13: qualcuno vieta il traffico apposta. L'indirizzo di chi manda l'errore dice quale apparato.
-- Codice 4 è necessario al funzionamento: se viene bloccato, le connessioni si aprono ma si fermano sui dati grandi.
-- Traceroute: un salto che non risponde ma i successivi sì non è un guasto (il router limita o non manda questi messaggi). Conta l'ultimo salto che risponde e se la destinazione viene raggiunta.
-- Redirect: occasionale è un consiglio di percorso; ripetuto indica gateway configurato male sull'host. Da un indirizzo che non è il gateway è sospetto.
-- Su IPv6, Neighbor Discovery fa il lavoro di ARP: una richiesta (135) con sorgente `::` è il controllo di indirizzo duplicato; un annuncio di router (134) inatteso è l'equivalente di un server DHCP non autorizzato.
+## Reading the results
+- Codes 0 and 1 come from a router: it has no route or the host does not answer ARP. Codes 2 and 3 come from the host itself: it is on, but that service is not there.
+- Codes 9, 10, 13: someone forbids the traffic on purpose. The address of whoever sends the error tells which device.
+- Code 4 is needed for things to work: if it is blocked, connections open but stop on large data.
+- Traceroute: a hop that does not answer while the following ones do is not a fault (the router limits or does not send these messages). What counts is the last hop that answers and whether the destination is reached.
+- Redirect: occasional is a routing hint; repeated points to a badly configured gateway on the host. From an address that is not the gateway it is suspicious.
+- On IPv6, Neighbor Discovery does ARP's job: a solicitation (135) with source `::` is the duplicate address check; an unexpected router advertisement (134) is the equivalent of a rogue DHCP server.
 
-## Falsi positivi e limiti
-- Molti host e firewall non rispondono al ping per scelta: nessuna risposta non vuol dire host spento. Verifica con altro traffico dello stesso host.
-- I router generano gli errori ICMP con bassa priorità e con un limite di frequenza: tempi alti o perdite verso un router intermedio non misurano il traffico che lo attraversa.
-- «Porta non raggiungibile» dopo che un programma ha chiuso la sua porta (per esempio risposte DNS arrivate tardi) è rumore normale.
-- Il tempo di risposta dipende dal punto di cattura: è esatto solo se si cattura vicino a chi manda il ping.
-- La cattura mostra solo gli errori che passano di lì: un errore mandato a un altro host o scartato prima non si vede.
-- Un ping con molti dati può essere una prova di MTU legittima; non basta a parlare di canale nascosto.
+## False positives and limits
+- Many hosts and firewalls do not answer ping by choice: no reply does not mean the host is off. Verify with other traffic of the same host.
+- Routers generate ICMP errors at low priority and with a rate limit: high times or losses towards an intermediate router do not measure the traffic crossing it.
+- «Port unreachable» after a program closed its port (for example DNS responses arriving late) is normal noise.
+- The response time depends on the capture point: it is exact only when capturing near whoever sends the ping.
+- The capture shows only the errors passing there: an error sent to another host or dropped earlier is not visible.
+- A ping with a lot of data can be a legitimate MTU test; it is not enough to speak of a hidden channel.
 
-## Fonti
-- https://www.rfc-editor.org/rfc/rfc792 — tipi e codici, chi li manda, contenuto del pacchetto originale negli errori, quando si manda un redirect.
-- https://www.iana.org/assignments/icmp-parameters/icmp-parameters.xhtml — elenco completo dei codici (compresi 9, 10, 13).
-- https://wiki.wireshark.org/Internet_Control_Message_Protocol — supporto di Wireshark e filtro di base.
-- https://www.rfc-editor.org/rfc/rfc4861 — messaggi di Neighbor Discovery e loro numeri, contenuto degli annunci dei router.
-- https://blog.cloudflare.com/path-mtu-discovery-in-practice — «fragmentation needed» bloccato dai firewall e connessioni che si piantano (letto in riassunto).
-- https://kb.wisc.edu/uwsysnet/41690 — salti di traceroute che non rispondono per limiti del router (letto in riassunto).
+## Sources
+- https://www.rfc-editor.org/rfc/rfc792 — types and codes, who sends them, content of the original packet in the errors, when a redirect is sent.
+- https://www.iana.org/assignments/icmp-parameters/icmp-parameters.xhtml — full list of the codes (including 9, 10, 13).
+- https://wiki.wireshark.org/Internet_Control_Message_Protocol — Wireshark's support and basic filter.
+- https://www.rfc-editor.org/rfc/rfc4861 — Neighbor Discovery messages and their numbers, content of the router advertisements.
+- https://blog.cloudflare.com/path-mtu-discovery-in-practice — «fragmentation needed» blocked by firewalls and connections that hang (read in summary).
+- https://kb.wisc.edu/uwsysnet/41690 — traceroute hops that do not answer because of router limits (read in summary).

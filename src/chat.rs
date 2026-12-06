@@ -11,7 +11,9 @@ use crate::widgets::{self as w, Glyph, ToolState};
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Align, Color32, CornerRadius, Key, KeyboardShortcut, Layout, Margin, Modifiers, Popup, Rect, Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder, pos2, vec2};
 
-const INTRO: &str = "L'agente lavora sulla cattura aperta nella finestra (quella esportata da Wireshark, un file o una cattura dal vivo). Vedi quello che cambia mentre lo fa (filtri, segni, pacchetti aperti), e ogni messaggio si annulla in un solo passo. Cosa può fare senza chiedere si imposta in Preferenze › Assistente.";
+fn intro() -> &'static str {
+    crate::t!("L'agente lavora sulla cattura aperta nella finestra (quella esportata da Wireshark, un file o una cattura dal vivo). Vedi quello che cambia mentre lo fa (filtri, segni, pacchetti aperti), e ogni messaggio si annulla in un solo passo. Cosa può fare senza chiedere si imposta in Preferenze › Assistente.", "The agent works on the capture open in the window (the one exported from Wireshark, a file or a live capture). You see what changes while it does it (filters, marks, opened packets), and every message is undone in a single step. What it may do without asking is set in Preferences › Assistant.")
+}
 
 #[derive(Default)]
 struct Acts {
@@ -90,44 +92,44 @@ fn header(app: &mut App, ui: &mut Ui) {
     let mut hui = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_max(pos2(rect.left() + 6.0, rect.top()), pos2(rect.right() - 6.0, rect.bottom()))).layout(Layout::left_to_right(Align::Center)));
     hui.spacing_mut().item_spacing.x = 6.0;
     w::grip(&mut hui);
-    hui.label(RichText::new("Assistente").font(plex_semibold(14.0)).color(ink));
+    hui.label(RichText::new(crate::t!("Assistente", "Assistant")).font(plex_semibold(14.0)).color(ink));
     hui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 3.0;
-        if icon(ui, Glyph::Close, "Chiudi l'assistente", ink).clicked() {
+        if icon(ui, Glyph::Close, crate::t!("Chiudi l'assistente", "Close the assistant"), ink).clicked() {
             app.dock.open = false;
             app.dock.save(&sh);
         }
         let min = app.dock.minimized;
-        if icon(ui, if min { Glyph::Restore } else { Glyph::Minimize }, if min { "Espandi l'assistente" } else { "Riduci a una striscia" }, ink).clicked() {
+        if icon(ui, if min { Glyph::Restore } else { Glyph::Minimize }, if min { crate::t!("Espandi l'assistente", "Expand the assistant") } else { crate::t!("Riduci a una striscia", "Collapse to a strip") }, ink).clicked() {
             app.dock.minimized = !min;
         }
-        let more = icon(ui, Glyph::More, "Altre azioni", ink);
+        let more = icon(ui, Glyph::More, crate::t!("Altre azioni", "More actions"), ink);
         w::popup(&more, 260.0, false, |ui| {
-            if w::menu_row_key(ui, "Nuova chat", "Cmd+Maiusc+L", false).clicked() {
+            if w::menu_row_key(ui, crate::t!("Nuova chat", "New chat"), "Cmd+Maiusc+L", false).clicked() {
                 if app.dock.items.is_empty() {
                     app.dock.reset();
                 } else {
                     app.dock.confirm_new = true;
                 }
             }
-            if w::menu_row(ui, "Copia la conversazione", false).clicked() {
+            if w::menu_row(ui, crate::t!("Copia la conversazione", "Copy the conversation"), false).clicked() {
                 ui.ctx().copy_text(app.dock.transcript_text());
             }
-            if w::menu_row(ui, "Mostra la cronologia comandi", false).clicked() {
+            if w::menu_row(ui, crate::t!("Mostra la cronologia comandi", "Show the command history"), false).clicked() {
                 app.dock.history_open = true;
                 app.dock.unseen = false;
             }
             w::menu_sep(ui);
-            if w::menu_row(ui, "Impostazioni IA…", false).clicked() {
+            if w::menu_row(ui, crate::t!("Impostazioni IA…", "AI settings…"), false).clicked() {
                 app.dock.settings_open = true;
             }
-            if w::menu_row(ui, "Mostra il registro dell'agente", false).clicked() {
+            if w::menu_row(ui, crate::t!("Mostra il registro dell'agente", "Show the agent's log"), false).clicked() {
                 reveal_log();
             }
         });
         let (sep, _) = ui.allocate_exact_size(vec2(7.0, 20.0), Sense::hover());
         ui.painter().vline(sep.center().x, sep.y_range(), Stroke::new(1.0, BORDER));
-        if icon(ui, Glyph::NewChat, "Nuova chat (Cmd+Maiusc+L)", ink).clicked() {
+        if icon(ui, Glyph::NewChat, crate::t!("Nuova chat (Cmd+Maiusc+L)", "New chat (Cmd+Shift+L)"), ink).clicked() {
             if app.dock.items.is_empty() {
                 app.dock.reset();
             } else {
@@ -160,7 +162,7 @@ fn controls(app: &mut App, ui: &mut Ui) {
         ui.horizontal(|ui| {
             let avail = ui.available_width();
             let agent_w = if show_model { (avail - 76.0).min(260.0) } else { avail.min(260.0) }.max(100.0);
-            let title = current.as_ref().map(|c| c.title()).unwrap_or_else(|| "Nessun agente".into());
+            let title = current.as_ref().map(|c| c.title()).unwrap_or_else(|| crate::t!("Nessun agente", "No agent").into());
             let r = w::dropdown(ui, "agent", &title, agent_w);
             w::popup(&r, agent_w.max(220.0), false, |ui| {
                 for c in &choices {
@@ -172,11 +174,11 @@ fn controls(app: &mut App, ui: &mut Ui) {
                 if !choices.is_empty() {
                     w::menu_sep(ui);
                 }
-                if w::menu_row(ui, "Aggiungi agente…", false).clicked() {
+                if w::menu_row(ui, crate::t!("Aggiungi agente…", "Add agent…"), false).clicked() {
                     app.dock.settings_open = true;
                     app.dock.form.open = true;
                 }
-                if w::menu_row(ui, "Impostazioni IA…", false).clicked() {
+                if w::menu_row(ui, crate::t!("Impostazioni IA…", "AI settings…"), false).clicked() {
                     app.dock.settings_open = true;
                 }
             });
@@ -188,9 +190,9 @@ fn controls(app: &mut App, ui: &mut Ui) {
                 w::popup(&r, 250.0, false, |ui| {
                     if models.is_empty() {
                         egui::Frame::NONE.inner_margin(Margin::symmetric(8, 6)).show(ui, |ui| {
-                            w::text(ui, &format!("Modello: {name}. L'agente non elenca altri modelli: si cambia in Preferenze › Assistente."), plex(CAPTION), DIM);
+                            w::text(ui, &crate::tf!("Modello: {name}. L'agente non elenca altri modelli: si cambia in Preferenze › Assistente.", "Model: {name}. The agent lists no other models: change it in Preferences › Assistant."), plex(CAPTION), DIM);
                         });
-                        if w::menu_row(ui, "Impostazioni IA…", false).clicked() {
+                        if w::menu_row(ui, crate::t!("Impostazioni IA…", "AI settings…"), false).clicked() {
                             app.dock.settings_open = true;
                         }
                     }
@@ -205,17 +207,17 @@ fn controls(app: &mut App, ui: &mut Ui) {
         ui.horizontal(|ui| {
             match app.dock.phase {
                 Phase::Off => {
-                    if w::button(ui, "Connetti").on_hover_text("Avvia l'agente ora; anche il primo messaggio lo avvia").clicked() {
+                    if w::button(ui, crate::t!("Connetti", "Connect")).on_hover_text(crate::t!("Avvia l'agente ora; anche il primo messaggio lo avvia", "Start the agent now; the first message starts it too")).clicked() {
                         app.dock.connect(&sh);
                     }
                 }
                 Phase::Starting | Phase::Ready => {
-                    if w::button(ui, "Arresta").on_hover_text("Chiude la sessione con l'agente; la conversazione resta").clicked() {
+                    if w::button(ui, crate::t!("Arresta", "Stop")).on_hover_text(crate::t!("Chiude la sessione con l'agente; la conversazione resta", "Closes the session with the agent; the conversation stays")).clicked() {
                         app.dock.disconnect();
                     }
                 }
                 Phase::Failed => {
-                    if w::button(ui, "Riprova").clicked() {
+                    if w::button(ui, crate::t!("Riprova", "Retry")).clicked() {
                         app.dock.connect(&sh);
                     }
                 }
@@ -241,9 +243,9 @@ fn body_view(app: &mut App, ui: &mut Ui) {
         if rest.height() > 90.0 {
             let mut iui = ui.new_child(UiBuilder::new().max_rect(rest).layout(Layout::bottom_up(Align::Min)));
             iui.spacing_mut().item_spacing.y = 8.0;
-            w::text(&mut iui, "Scrivi la tua richiesta nella casella del messaggio.", plex(MSG), INK);
-            w::text(&mut iui, "I dati vengono inviati solo all'agente che esegui, con il tuo account.", plex(CAPTION), DIM);
-            w::text(&mut iui, INTRO, plex(MSG), DIM);
+            w::text(&mut iui, crate::t!("Scrivi la tua richiesta nella casella del messaggio.", "Write your request in the message box."), plex(MSG), INK);
+            w::text(&mut iui, crate::t!("I dati vengono inviati solo all'agente che esegui, con il tuo account.", "Data is sent only to the agent you run, with your account."), plex(CAPTION), DIM);
+            w::text(&mut iui, intro(), plex(MSG), DIM);
         }
         return;
     }
@@ -267,8 +269,8 @@ fn picker(app: &mut App, ui: &mut Ui) {
     ui.spacing_mut().item_spacing.y = 6.0;
     if choices.is_empty() {
         ui.add_space(18.0);
-        w::empty(ui, "Configura un assistente", "Aggiungi un servizio con la tua chiave (Anthropic, OpenAI, OpenRouter, Mistral, Gemini, DeepSeek), un modello su questo computer (LM Studio, Ollama) o installa un agente (Claude Code, Codex, OpenCode, Gemini CLI).", |ui| {
-            if w::primary_button(ui, "Aggiungi agente…").clicked() {
+        w::empty(ui, crate::t!("Configura un assistente", "Set up an assistant"), crate::t!("Aggiungi un servizio con la tua chiave (Anthropic, OpenAI, OpenRouter, Mistral, Gemini, DeepSeek), un modello su questo computer (LM Studio, Ollama) o installa un agente (Claude Code, Codex, OpenCode, Gemini CLI).", "Add a service with your own key (Anthropic, OpenAI, OpenRouter, Mistral, Gemini, DeepSeek), a model on this computer (LM Studio, Ollama) or install an agent (Claude Code, Codex, OpenCode, Gemini CLI)."), |ui| {
+            if w::primary_button(ui, crate::t!("Aggiungi agente…", "Add agent…")).clicked() {
                 app.dock.settings_open = true;
                 app.dock.form.open = true;
             }
@@ -278,13 +280,13 @@ fn picker(app: &mut App, ui: &mut Ui) {
     let current = app.dock.choice().map(|c| c.id());
     ui.horizontal(|ui| {
         ui.set_min_height(CONTROL_H);
-        ui.label(RichText::new("Agente").font(plex(MSG)).color(INK));
+        ui.label(RichText::new(crate::t!("Agente", "Agent")).font(plex(MSG)).color(INK));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if w::button(ui, "Aggiorna").on_hover_text("Cerca di nuovo gli agenti installati su questo computer").clicked() {
+            if w::button(ui, crate::t!("Aggiorna", "Refresh")).on_hover_text(crate::t!("Cerca di nuovo gli agenti installati su questo computer", "Look again for the agents installed on this computer")).clicked() {
                 app.dock.checked = None;
                 app.dock.refresh_agents();
             }
-            if w::button(ui, "Aggiungi agente…").clicked() {
+            if w::button(ui, crate::t!("Aggiungi agente…", "Add agent…")).clicked() {
                 app.dock.settings_open = true;
                 app.dock.form.open = true;
             }
@@ -299,7 +301,7 @@ fn picker(app: &mut App, ui: &mut Ui) {
     let missing: Vec<crate::acp::AgentKind> = crate::acp::AGENTS.iter().filter(|a| !app.dock.available.contains(&a.id)).copied().collect();
     if !missing.is_empty() {
         ui.add_space(2.0);
-        if w::section_header(ui, "Non installato", None, app.dock.show_missing) {
+        if w::section_header(ui, crate::t!("Non installato", "Not installed"), None, app.dock.show_missing) {
             app.dock.show_missing = !app.dock.show_missing;
         }
         if app.dock.show_missing {
@@ -307,7 +309,7 @@ fn picker(app: &mut App, ui: &mut Ui) {
                 ui.horizontal_wrapped(|ui| {
                     ui.add_space(20.0);
                     ui.label(RichText::new(k.title).font(plex(LABEL)).color(DIM));
-                    ui.label(RichText::new(format!("installalo e accedi: {}", k.login)).font(plex(SMALL)).color(FAINT));
+                    ui.label(RichText::new(crate::tf!("installalo e accedi: {}", "install it and sign in: {}", k.login)).font(plex(SMALL)).color(FAINT));
                 });
             }
         }
@@ -365,7 +367,7 @@ pub fn transcript(app: &mut App, ui: &mut Ui) {
                         if !(busy && last) {
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 6.0;
-                                if w::small_button(ui, "Copia messaggio").clicked() {
+                                if w::small_button(ui, crate::t!("Copia messaggio", "Copy message")).clicked() {
                                     acts.copy = Some(t.clone());
                                 }
                                 ui.label(RichText::new(w::ago(secs)).font(plex(SMALL)).color(FAINT));
@@ -387,12 +389,12 @@ pub fn transcript(app: &mut App, ui: &mut Ui) {
                         if *changes > 0 {
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 6.0;
-                                ui.add(egui::Label::new(RichText::new(format!("Modifiche: {changes}, un solo passo di annullamento")).font(plex(CAPTION)).color(DIM)).truncate());
+                                ui.add(egui::Label::new(RichText::new(crate::tf!("Modifiche: {changes}, un solo passo di annullamento", "Changes: {changes}, a single undo step")).font(plex(CAPTION)).color(DIM)).truncate());
                                 if *undone {
                                     ui.label(RichText::new("(annullate)").font(plex(CAPTION)).color(FAINT));
                                 } else {
-                                    let b = egui::Button::new(RichText::new("Annulla queste modifiche").font(plex(LABEL))).truncate().min_size(vec2(0.0, 26.0));
-                                    let r = ui.add_enabled(snapshot.is_some() && !busy, b).on_hover_text("Annulla queste modifiche: rimette la finestra com'era prima di questo messaggio (file o cattura, filtro, segni e commenti, selezione)");
+                                    let b = egui::Button::new(RichText::new(crate::t!("Annulla queste modifiche", "Undo these changes")).font(plex(LABEL))).truncate().min_size(vec2(0.0, 26.0));
+                                    let r = ui.add_enabled(snapshot.is_some() && !busy, b).on_hover_text(crate::t!("Annulla queste modifiche: rimette la finestra com'era prima di questo messaggio (file o cattura, filtro, segni e commenti, selezione)", "Undo these changes: puts the window back as it was before this message (file or capture, filter, marks and comments, selection)"));
                                     w::hand(ui, &r);
                                     if r.clicked() {
                                         acts.undo = Some(i);
@@ -400,7 +402,7 @@ pub fn transcript(app: &mut App, ui: &mut Ui) {
                                 }
                             });
                         }
-                        let mut line = if *answered { format!("Risposto in {}", w::span(*secs)) } else { format!("Terminato dopo {}", w::span(*secs)) };
+                        let mut line = if *answered { crate::tf!("Risposto in {}", "Answered in {}", w::span(*secs)) } else { crate::tf!("Terminato dopo {}", "Ended after {}", w::span(*secs)) };
                         if *cost > 0.0 {
                             line.push_str(&format!(" · {cost:.4} $"));
                         }
@@ -414,13 +416,13 @@ pub fn transcript(app: &mut App, ui: &mut Ui) {
         }
         if busy {
             let text = if d.waiting_answer() {
-                "In attesa della tua risposta".to_owned()
+                crate::t!("In attesa della tua risposta", "Waiting for your answer").to_owned()
             } else if d.stopping.is_some() {
-                "Arresto…".to_owned()
+                crate::t!("Arresto…", "Stopping…").to_owned()
             } else if d.phase == Phase::Starting {
-                if d.status_note.is_empty() { "Avvio dell'agente…".to_owned() } else { w::clip(&d.status_note, 80) }
+                if d.status_note.is_empty() { crate::t!("Avvio dell'agente…", "Starting the agent…").to_owned() } else { w::clip(&d.status_note, 80) }
             } else {
-                format!("Sta pensando da {}", w::span(d.turn.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0)))
+                crate::tf!("Sta pensando da {}", "Thinking for {}", w::span(d.turn.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0)))
             };
             ui.label(RichText::new(text).font(plex(CAPTION)).color(DIM));
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
@@ -432,16 +434,16 @@ pub fn transcript(app: &mut App, ui: &mut Ui) {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 let editing = d.editing.as_ref().is_some_and(|(e, _)| *e == k);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("In coda").font(plex_semibold(CAPTION)).color(ACCENT));
+                    ui.label(RichText::new(crate::t!("In coda", "Queued")).font(plex_semibold(CAPTION)).color(ACCENT));
                     if stopped {
-                        ui.label(RichText::new("arrestato, non inviato").font(plex(SMALL)).color(FAINT));
+                        ui.label(RichText::new(crate::t!("arrestato, non inviato", "stopped, not sent")).font(plex(SMALL)).color(FAINT));
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
-                        if w::small_button(ui, "×").on_hover_text("Togli dalla coda").clicked() {
+                        if w::small_button(ui, "×").on_hover_text(crate::t!("Togli dalla coda", "Remove from the queue")).clicked() {
                             acts.remove_queued = Some(k);
                         }
-                        if !editing && w::small_button(ui, "Modifica").clicked() {
+                        if !editing && w::small_button(ui, crate::t!("Modifica", "Edit")).clicked() {
                             acts.edit_queued = Some(k);
                         }
                     });
@@ -450,10 +452,10 @@ pub fn transcript(app: &mut App, ui: &mut Ui) {
                     Some((e, t)) if *e == k => {
                         ui.add(egui::TextEdit::multiline(t).desired_rows(2).desired_width(f32::INFINITY).font(plex(MSG)).text_color(INK));
                         ui.horizontal(|ui| {
-                            if w::primary_button(ui, "Salva").clicked() {
+                            if w::primary_button(ui, crate::t!("Salva", "Save")).clicked() {
                                 acts.save_edit = true;
                             }
-                            if w::button(ui, "Annulla").clicked() {
+                            if w::button(ui, crate::t!("Annulla", "Cancel")).clicked() {
                                 acts.cancel_edit = true;
                             }
                         });
@@ -468,8 +470,8 @@ pub fn transcript(app: &mut App, ui: &mut Ui) {
             });
         }
         if !d.queued.is_empty() && (busy || stopped) {
-            let tip = if busy { "Arresta il lavoro in corso e invia subito il primo messaggio in coda (Cmd+Invio)" } else { "Invia il primo messaggio in coda" };
-            if w::button(ui, "Invia subito").on_hover_text(tip).clicked() {
+            let tip = if busy { crate::t!("Arresta il lavoro in corso e invia subito il primo messaggio in coda (Cmd+Invio)", "Stop the work in progress and send the first queued message now (Cmd+Enter)") } else { crate::t!("Invia il primo messaggio in coda", "Send the first queued message") };
+            if w::button(ui, crate::t!("Invia subito", "Send now")).on_hover_text(tip).clicked() {
                 acts.send_queue_now = true;
             }
         }
@@ -490,7 +492,7 @@ fn user_bubble(ui: &mut Ui, text: &str, chips: &[String], secs: f64, acts: &mut 
     let (tw, foot_w, chips_w) = {
         let p = ui.painter();
         let tw = p.layout(text.to_owned(), plex(MSG), INK, max_inner).size().x;
-        let foot = p.layout_no_wrap(when.clone(), plex(SMALL), FAINT).size().x + 6.0 + p.layout_no_wrap("Copia messaggio".into(), plex(LABEL), INK).size().x + 12.0;
+        let foot = p.layout_no_wrap(when.clone(), plex(SMALL), FAINT).size().x + 6.0 + p.layout_no_wrap(crate::t!("Copia messaggio", "Copy message").into(), plex(LABEL), INK).size().x + 12.0;
         let chips: f32 = chips.iter().map(|c| p.layout_no_wrap(c.clone(), plex(SMALL), INK).size().x + 18.0).sum();
         (tw, foot, chips)
     };
@@ -513,7 +515,7 @@ fn user_bubble(ui: &mut Ui, text: &str, chips: &[String], secs: f64, acts: &mut 
                 ui.add(egui::Label::new(RichText::new(text).font(plex(MSG)).color(INK)).wrap().selectable(true));
                 ui.allocate_ui_with_layout(vec2(inner, 22.0), Layout::right_to_left(Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
-                    if w::small_button(ui, "Copia messaggio").clicked() {
+                    if w::small_button(ui, crate::t!("Copia messaggio", "Copy message")).clicked() {
                         acts.copy = Some(text.to_owned());
                     }
                     ui.label(RichText::new(when).font(plex(SMALL)).color(FAINT));
@@ -528,7 +530,7 @@ fn tool_item(ui: &mut Ui, k: usize, item: &Item, secs: f64, open: bool, acts: &m
         Item::Tool { name, summary, state, args, result, .. } => (*state, if summary.is_empty() { crate::tools::tool_label(name) } else { summary.clone() }, args.as_str(), result.as_str()),
         Item::Did { tool, text, ok, outside, args, result } => {
             let what = if text.is_empty() { crate::tools::tool_label(tool) } else { w::clip(text, 120) };
-            let what = if *outside { format!("Da un altro agente: {what}") } else { what };
+            let what = if *outside { crate::tf!("Da un altro agente: {what}", "From another agent: {what}") } else { what };
             (if *ok { ToolState::Done } else { ToolState::Failed }, what, args.as_str(), result.as_str())
         }
         Item::Cmd { text, result, ok } => (if *ok { ToolState::Done } else { ToolState::Failed }, format!(">_ {text}"), "", result.as_str()),
@@ -543,14 +545,14 @@ fn tool_item(ui: &mut Ui, k: usize, item: &Item, secs: f64, open: bool, acts: &m
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 4.0;
             if !args.trim().is_empty() {
-                ui.label(RichText::new("Argomenti").font(plex_semibold(SMALL)).color(DIM));
+                ui.label(RichText::new(crate::t!("Argomenti", "Arguments")).font(plex_semibold(SMALL)).color(DIM));
                 w::tool_detail(ui, args);
             }
             if !result.trim().is_empty() {
-                ui.label(RichText::new("Risultato").font(plex_semibold(SMALL)).color(DIM));
+                ui.label(RichText::new(crate::t!("Risultato", "Result")).font(plex_semibold(SMALL)).color(DIM));
                 w::tool_detail(ui, result);
             } else if matches!(state, ToolState::Pending | ToolState::Running) {
-                ui.label(RichText::new("In attesa del risultato…").font(plex(SMALL)).color(FAINT));
+                ui.label(RichText::new(crate::t!("In attesa del risultato…", "Waiting for the result…")).font(plex(SMALL)).color(FAINT));
             }
         });
     }
@@ -572,12 +574,12 @@ fn tool_row(ui: &mut Ui, state: ToolState, summary: &str, raw: bool, secs: f64, 
     w::small_chevron(&p, pos2(x, cy), DIM, if open { w::Dir::Down } else { w::Dir::Right });
     x -= 12.0;
     let (word, color) = match state {
-        ToolState::Pending => ("in attesa", DIM),
-        ToolState::Running => ("in esecuzione", ACCENT),
-        ToolState::Done => ("completato", SUCCESS),
-        ToolState::Failed => ("non riuscito", ERROR),
+        ToolState::Pending => (crate::t!("in attesa", "waiting"), DIM),
+        ToolState::Running => (crate::t!("in esecuzione", "running"), ACCENT),
+        ToolState::Done => (crate::t!("completato", "done"), SUCCESS),
+        ToolState::Failed => (crate::t!("non riuscito", "failed"), ERROR),
     };
-    let details = p.layout_no_wrap("Dettagli".into(), plex(CAPTION), DIM);
+    let details = p.layout_no_wrap(crate::t!("Dettagli", "Details").into(), plex(CAPTION), DIM);
     let wg = p.layout_no_wrap(word.into(), plex(CAPTION), color);
     let tg = p.layout_no_wrap(w::ago(secs), plex(CAPTION), FAINT);
     let left = rect.left() + 28.0;
@@ -608,7 +610,7 @@ fn tool_row(ui: &mut Ui, state: ToolState, summary: &str, raw: bool, secs: f64, 
 fn thought(ui: &mut Ui, i: usize, text: &str, folded: bool, live: bool) {
     let id = egui::Id::new(("chat-thought", i));
     let open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(!folded);
-    let label = if live { "Sta ragionando…" } else { "Ragionamento" };
+    let label = if live { crate::t!("Sta ragionando…", "Thinking…") } else { crate::t!("Ragionamento", "Reasoning") };
     let g = ui.painter().layout_no_wrap(label.into(), plex(CAPTION), DIM);
     let (rect, resp) = ui.allocate_exact_size(vec2(g.size().x + 18.0, 20.0), Sense::click());
     let ink = if resp.hovered() { INK } else { DIM };
@@ -635,7 +637,7 @@ fn plan_card(ui: &mut Ui, plan: &[(String, String)]) {
         ui.set_width(ui.available_width());
         ui.spacing_mut().item_spacing.y = 5.0;
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Piano").font(plex_semibold(LABEL)).color(INK));
+            ui.label(RichText::new(crate::t!("Piano", "Plan")).font(plex_semibold(LABEL)).color(INK));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.label(RichText::new(format!("{done} di {}", plan.len())).font(plex(SMALL)).color(DIM));
             });
@@ -672,7 +674,7 @@ fn plan_card(ui: &mut Ui, plan: &[(String, String)]) {
 
 /// The approval card: what the agent wants to do, then Nega, Consenti sempre, Consenti una volta.
 fn perm_card(ui: &mut Ui, i: usize, tool: &str, title: &str, detail: &str, answered: &Option<String>, acts: &mut Acts) {
-    w::approval(ui, "Consentire questa azione all'agente?", |ui| {
+    w::approval(ui, crate::t!("Consentire questa azione all'agente?", "Allow the agent to do this?"), |ui| {
         let what = if title.is_empty() { crate::tools::tool_label(tool) } else { title.to_owned() };
         egui::Frame::NONE.fill(FIELD).stroke(Stroke::new(1.0, FIELD_LINE)).corner_radius(6).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
             ui.add(egui::Label::new(RichText::new(&what).font(plex(LABEL)).color(INK)).wrap());
@@ -687,14 +689,14 @@ fn perm_card(ui: &mut Ui, i: usize, tool: &str, title: &str, detail: &str, answe
             }
             None => {
                 ui.horizontal(|ui| {
-                    if w::button(ui, "Nega").clicked() {
+                    if w::button(ui, crate::t!("Nega", "Deny")).clicked() {
                         acts.answers.push((i, Decision::Deny));
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if w::primary_button(ui, "Consenti una volta").clicked() {
+                        if w::primary_button(ui, crate::t!("Consenti una volta", "Allow once")).clicked() {
                             acts.answers.push((i, Decision::Once));
                         }
-                        if w::button(ui, "Consenti sempre").on_hover_text("Non chiede più per questo strumento (Preferenze › Assistente › Sempre consentito)").clicked() {
+                        if w::button(ui, crate::t!("Consenti sempre", "Always allow")).on_hover_text(crate::t!("Non chiede più per questo strumento (Preferenze › Assistente › Sempre consentito)", "Stops asking for this tool (Preferences › Assistant › Always allowed)")).clicked() {
                             acts.answers.push((i, Decision::Always));
                         }
                     });
@@ -715,7 +717,7 @@ fn apply(app: &mut App, ctx: &egui::Context, acts: Acts) {
     }
     if let Some(i) = acts.undo {
         if app.dock.undo_changes(&sh, i) {
-            app.toast("Modifiche dell'agente annullate");
+            app.toast(crate::t!("Modifiche dell'agente annullate", "The agent's changes were undone"));
         }
     }
     if let Some(k) = acts.toggle_tool {
@@ -725,7 +727,7 @@ fn apply(app: &mut App, ctx: &egui::Context, acts: Acts) {
     }
     if let Some(t) = acts.copy {
         ctx.copy_text(t);
-        app.toast("Messaggio copiato");
+        app.toast(crate::t!("Messaggio copiato", "Message copied"));
     }
     let d = &mut app.dock;
     if let Some(k) = acts.edit_queued {
@@ -785,7 +787,7 @@ fn composer(app: &mut App, ui: &mut Ui) -> f32 {
         } else {
             (false, false, false)
         };
-        let hint = if busy { "Metti in coda un messaggio per quando l'agente avrà terminato…" } else { "Chiedi all'agente di analizzare la cattura…" };
+        let hint = if busy { crate::t!("Metti in coda un messaggio per quando l'agente avrà terminato…", "Queue a message for when the agent has finished…") } else { crate::t!("Chiedi all'agente di analizzare la cattura…", "Ask the agent to analyse the capture…") };
         let hint = fit(ui, hint, plex(MSG), (ui.available_width() - 16.0).max(40.0));
         let hint = RichText::new(hint).font(plex(MSG)).color(FAINT);
         let resp = ScrollArea::vertical()
@@ -822,12 +824,12 @@ fn composer(app: &mut App, ui: &mut Ui) -> f32 {
         }
         ui.horizontal(|ui| {
             ui.set_min_height(30.0);
-            let plus = framed_icon(ui, Glyph::Plus, "Allega un file");
+            let plus = framed_icon(ui, Glyph::Plus, crate::t!("Allega un file", "Attach a file"));
             w::popup(&plus, 240.0, false, |ui| {
-                if w::menu_row(ui, "Scegli un file…", false).clicked() && app.dock.file_pick.is_none() {
-                    app.dock.file_pick = Some(crate::pick_file("Allega un file al messaggio"));
+                if w::menu_row(ui, crate::t!("Scegli un file…", "Choose a file…"), false).clicked() && app.dock.file_pick.is_none() {
+                    app.dock.file_pick = Some(crate::pick_file(crate::t!("Allega un file al messaggio", "Attach a file to the message")));
                 }
-                if !app.dock.files.is_empty() && w::menu_row(ui, "Togli i file allegati", false).clicked() {
+                if !app.dock.files.is_empty() && w::menu_row(ui, crate::t!("Togli i file allegati", "Remove the attached files"), false).clicked() {
                     app.dock.files.clear();
                 }
             });
@@ -842,22 +844,22 @@ fn composer(app: &mut App, ui: &mut Ui) -> f32 {
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if busy {
-                    if round_button(ui, true).on_hover_text("Arresta (Esc). I messaggi in coda restano in coda.").clicked() {
+                    if round_button(ui, true).on_hover_text(crate::t!("Arresta (Esc). I messaggi in coda restano in coda.", "Stop (Esc). Queued messages stay queued.")).clicked() {
                         app.dock.request_stop();
                     }
-                    if w::button_enabled(ui, !app.dock.chat_input.trim().is_empty(), "Metti in coda").on_hover_text("Invia quando l'agente avrà terminato (Invio)").clicked() {
+                    if w::button_enabled(ui, !app.dock.chat_input.trim().is_empty(), crate::t!("Metti in coda", "Queue")).on_hover_text(crate::t!("Invia quando l'agente avrà terminato (Invio)", "Send when the agent has finished (Enter)")).clicked() {
                         send = Some(false);
                     }
-                } else if round_button(ui, false).on_hover_text("Invia (Invio; Maiusc+Invio va a capo)").clicked() {
+                } else if round_button(ui, false).on_hover_text(crate::t!("Invia (Invio; Maiusc+Invio va a capo)", "Send (Enter; Shift+Enter starts a new line)")).clicked() {
                     send = Some(false);
                 }
             });
         });
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            w::checkbox(ui, "Allega vista", &mut app.dock.attach_view).on_hover_text("Manda con il messaggio le righe dell'elenco dei pacchetti intorno alla selezione");
-            w::checkbox(ui, "Allega selezione", &mut app.dock.attach_sel).on_hover_text("Manda con il messaggio il pacchetto selezionato");
-            let cr = w::button(ui, "Scegli il contesto");
+            w::checkbox(ui, crate::t!("Allega vista", "Attach view"), &mut app.dock.attach_view).on_hover_text(crate::t!("Manda con il messaggio le righe dell'elenco dei pacchetti intorno alla selezione", "Send with the message the rows of the packet list around the selection"));
+            w::checkbox(ui, crate::t!("Allega selezione", "Attach selection"), &mut app.dock.attach_sel).on_hover_text(crate::t!("Manda con il messaggio il pacchetto selezionato", "Send the selected packet with the message"));
+            let cr = w::button(ui, crate::t!("Scegli il contesto", "Choose the context"));
             w::popup(&cr, 300.0, true, |ui| context_menu(app, ui));
         });
         if busy {
@@ -909,7 +911,7 @@ fn attached(app: &mut App, ui: &mut Ui) {
         }
         for (k, f) in app.dock.files.iter().enumerate() {
             let name = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            if chip(ui, &format!("File: {name}")).clicked() {
+            if chip(ui, &crate::tf!("File: {name}", "File: {name}")).clicked() {
                 drop_file = Some(k);
             }
         }
@@ -924,9 +926,9 @@ fn attached(app: &mut App, ui: &mut Ui) {
 
 fn pick_label(p: Pick) -> &'static str {
     match p {
-        Pick::Marked => "Pacchetti segnati",
-        Pick::Filter => "Filtro applicato",
-        Pick::Stream => "Flusso selezionato",
+        Pick::Marked => crate::t!("Pacchetti segnati", "Marked packets"),
+        Pick::Filter => crate::t!("Filtro applicato", "Filter applied"),
+        Pick::Stream => crate::t!("Flusso selezionato", "Selected stream"),
     }
 }
 
@@ -944,7 +946,7 @@ fn chip(ui: &mut Ui, text: &str) -> Response {
             ui.painter().line_segment([c + vec2(-3.0, -3.0), c + vec2(3.0, 3.0)], Stroke::new(1.2, ink));
             ui.painter().line_segment([c + vec2(-3.0, 3.0), c + vec2(3.0, -3.0)], Stroke::new(1.2, ink));
             w::hand(ui, &resp);
-            resp.on_hover_text("Togli")
+            resp.on_hover_text(crate::t!("Togli", "Remove"))
         })
         .inner
 }
@@ -958,11 +960,11 @@ fn context_menu(app: &mut App, ui: &mut Ui) {
     egui::Frame::NONE.inner_margin(Margin::symmetric(8, 6)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.spacing_mut().item_spacing.y = 4.0;
-        ui.label(RichText::new("Cosa mandare all'agente con il messaggio").font(plex(CAPTION)).color(DIM));
+        ui.label(RichText::new(crate::t!("Cosa mandare all'agente con il messaggio", "What to send to the agent with the message")).font(plex(CAPTION)).color(DIM));
         let rows = [
-            (Pick::Marked, format!("Pacchetti segnati ({marked})"), marked > 0),
-            (Pick::Filter, filter.as_ref().map(|f| format!("Filtro «{}»", w::clip(f, 28))).unwrap_or_else(|| "Filtro applicato (nessuno)".into()), filter.is_some()),
-            (Pick::Stream, stream.as_ref().map(|s| format!("Flusso {s} del pacchetto selezionato")).unwrap_or_else(|| "Flusso del pacchetto selezionato (nessuno)".into()), stream.is_some()),
+            (Pick::Marked, crate::tf!("Pacchetti segnati ({marked})", "Marked packets ({marked})"), marked > 0),
+            (Pick::Filter, filter.as_ref().map(|f| crate::tf!("Filtro «{}»", "Filter «{}»", w::clip(f, 28))).unwrap_or_else(|| crate::t!("Filtro applicato (nessuno)", "Filter applied (none)").into()), filter.is_some()),
+            (Pick::Stream, stream.as_ref().map(|s| crate::tf!("Flusso {s} del pacchetto selezionato", "Stream {s} of the selected packet")).unwrap_or_else(|| crate::t!("Flusso del pacchetto selezionato (nessuno)", "Stream of the selected packet (none)").into()), stream.is_some()),
         ];
         for (pick, label, enabled) in rows {
             let mut on = app.dock.picked.contains(&pick);
@@ -1053,13 +1055,13 @@ fn new_chat_modal(app: &mut App, ctx: &egui::Context) {
         chat_style(ui);
         ui.set_width(330.0);
         ui.spacing_mut().item_spacing.y = 10.0;
-        w::text(ui, "Nuova chat", plex_semibold(14.0), INK);
-        w::text(ui, "Avviare una nuova chat? Quella corrente verrà cancellata.", plex(LABEL), DIM);
+        w::text(ui, crate::t!("Nuova chat", "New chat"), plex_semibold(14.0), INK);
+        w::text(ui, crate::t!("Avviare una nuova chat? Quella corrente verrà cancellata.", "Start a new chat? The current one will be cleared."), plex(LABEL), DIM);
         ui.allocate_ui_with_layout(vec2(330.0, 28.0), Layout::right_to_left(Align::Center), |ui| {
-            if w::primary_button(ui, "Nuova chat").clicked() {
+            if w::primary_button(ui, crate::t!("Nuova chat", "New chat")).clicked() {
                 go = true;
             }
-            if w::button(ui, "Annulla").clicked() {
+            if w::button(ui, crate::t!("Annulla", "Cancel")).clicked() {
                 cancel = true;
             }
         });

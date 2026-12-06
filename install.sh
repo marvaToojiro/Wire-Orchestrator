@@ -5,10 +5,10 @@
 #   ./install.sh                  installs into Wireshark's personal plugin folder
 #                                 (plugins/5-0/ui for Wireshark 5.0, plugins/4-6/epan for 4.6)
 #   ./install.sh --lua            installs the Lua bridge instead (no native plugin: a window beside Wireshark)
-#   ./install.sh --rimuovi        removes everything this script installs
+#   ./install.sh --remove         removes everything this script installs (also: --rimuovi)
 #   ./install.sh --dest <folder>  installs into another folder (for example a throw-away HOME)
 #
-# The plugin is two files built by `cmake --build build` (see docs/INSTALLAZIONE.md):
+# The plugin is two files built by `cmake --build build` (see docs/INSTALL.md):
 #   wire_orchestrator.so                               the plugin Wireshark loads
 #   wire_orchestrator_ui/libwire_orchestrator_ui.*     the panel (Qt) with the Rust core
 # and, when it was built (`cargo build --release`), the helper program an installed agent
@@ -46,7 +46,7 @@ if [ -n "$tshark" ] && [ -x "$tshark" ]; then
   version="$("$tshark" --version 2>/dev/null | head -1 | sed -E 's/.*TShark \(Wireshark\) ([0-9]+)\.([0-9]+).*/\1-\2/')"
 fi
 if [ -z "$version" ]; then
-  echo "Wireshark non trovato: installa Wireshark 4.6 (https://www.wireshark.org) e riprova." >&2
+  echo "Wireshark not found: install Wireshark 4.6 or 5.0 (https://www.wireshark.org) and try again." >&2
   exit 1
 fi
 
@@ -66,7 +66,7 @@ while [ $# -gt 0 ]; do
     --lua) lua=yes ;;
     --dest) shift; dest="$1" ;;
     -h|--help) sed -n '3,17p' "$0"; exit 0 ;;
-    *) echo "opzione sconosciuta: $1" >&2; exit 2 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
 done
@@ -77,7 +77,7 @@ if [ "$remove" = yes ]; then
   rm -f "$dest/wire_orchestrator.so" "$dest/wire_orchestrator_ui/$ui_lib" "$dest/wire_orchestrator_ui/wire-orchestrator-agent"
   rmdir "$dest/wire_orchestrator_ui" 2>/dev/null || true
   rm -f "$lua_dest/wire_orchestrator.lua" "$lua_dest/agent_path.txt"
-  echo "Rimosso da $dest. Le impostazioni dell'agente restano in:"
+  echo "Removed from $dest. The agent's settings stay in:"
   case "$(uname -s)" in
     Darwin) echo "  ~/Library/Application Support/Wire Orchestrator Agent" ;;
     *) echo "  ~/.config/wire-orchestrator-agent" ;;
@@ -87,19 +87,19 @@ fi
 
 if [ "$lua" = yes ]; then
   if [ -z "$helper" ]; then
-    echo "Il ponte Lua apre il programma di aiuto, che non è ancora compilato: esegui prima «cargo build --release»." >&2
+    echo "The Lua bridge opens the helper program, which is not built yet: run «cargo build --release» first." >&2
     exit 1
   fi
   mkdir -p "$lua_dest"
   cp "$here/wireshark/wire_orchestrator.lua" "$lua_dest/"
   printf '%s\n' "$helper" > "$lua_dest/agent_path.txt"
-  echo "Ponte Lua installato in $lua_dest (programma di aiuto: $helper)."
-  echo "Riavvia Wireshark: Strumenti › Wire Orchestrator Agent apre l'agente in una finestra accanto."
+  echo "Lua bridge installed in $lua_dest (helper program: $helper)."
+  echo "Restart Wireshark: Tools › Wire Orchestrator Agent opens the agent in a window beside it."
   exit 0
 fi
 
 if [ ! -f "$build/wire_orchestrator.so" ] || [ ! -f "$build/wire_orchestrator_ui/$ui_lib" ]; then
-  echo "Plugin non ancora compilato: segui docs/INSTALLAZIONE.md (cargo build --release --no-default-features, poi cmake)." >&2
+  echo "Plugin not built yet: follow docs/INSTALL.md (cargo build --release --no-default-features, then cmake)." >&2
   exit 1
 fi
 mkdir -p "$dest/wire_orchestrator_ui"
@@ -108,21 +108,21 @@ mkdir -p "$dest/wire_orchestrator_ui"
 rm -f "$dest/wire_orchestrator.so" "$dest/wire_orchestrator_ui/$ui_lib" "$dest/wire_orchestrator_ui/wire-orchestrator-agent"
 cp "$build/wire_orchestrator.so" "$dest/"
 cp "$build/wire_orchestrator_ui/$ui_lib" "$dest/wire_orchestrator_ui/"
-echo "Installato in $dest"
+echo "Installed in $dest"
 if [ -n "$helper" ]; then
   cp "$helper" "$dest/wire_orchestrator_ui/wire-orchestrator-agent"
-  echo "Programma di aiuto copiato accanto al pannello (serve agli agenti installati: Claude Code, Codex, OpenCode, Gemini CLI)."
-  echo "Per collegare a Wireshark una sessione di un altro agente: \"$dest/wire_orchestrator_ui/wire-orchestrator-agent\" collega"
+  echo "Helper program copied beside the panel (the installed agents need it: Claude Code, Codex, OpenCode, Gemini CLI)."
+  echo "To connect another agent's session to Wireshark: \"$dest/wire_orchestrator_ui/wire-orchestrator-agent\" connect"
 else
-  echo "Nota: il programma di aiuto non è compilato («cargo build --release»): gli agenti con chiave e i modelli sul computer funzionano, gli agenti installati no."
+  echo "Note: the helper program is not built («cargo build --release»): agents with a key and models on this computer work, installed agents do not."
 fi
-echo "Riavvia Wireshark: il pannello «Assistente» compare a destra dei pacchetti. Se non lo vedi, clicca la stella a destra nella riga di comando in basso (oppure ⌘J / Ctrl+J)."
+echo "Restart Wireshark: the «Assistant» panel appears to the right of the packets. If you do not see it, click the star on the right of the command line at the bottom (or ⌘J / Ctrl+J)."
 if [ "$kind" = ui ]; then
-  echo "Con Wireshark $(echo "$version" | tr - .) il plugin è caricato solo dalla finestra di Wireshark (cartella «ui»): tshark non lo elenca. Lo trovi in Aiuto › Informazioni su Wireshark › Plugin."
+  echo "With Wireshark $(echo "$version" | tr - .) the plugin is loaded only by Wireshark's window (folder «ui»): tshark does not list it. You find it in Help › About Wireshark › Plugins."
 elif "$tshark" -G plugins 2>&1 | grep -q "$dest/wire_orchestrator.so"; then
-  echo "tshark riconosce il plugin."
+  echo "tshark recognises the plugin."
 elif [ "$dest" != "$default_dest" ]; then
-  echo "Installato fuori dalla cartella personale: per provarlo avvia Wireshark con HOME sulla cartella scelta."
+  echo "Installed outside the personal folder: to try it start Wireshark with HOME set to the chosen folder."
 else
-  echo "Attenzione: tshark non elenca il plugin (controlla la versione di Wireshark: il plugin è per la ${version})." >&2
+  echo "Warning: tshark does not list the plugin (check the Wireshark version: the plugin is for ${version})." >&2
 fi

@@ -23,32 +23,32 @@ pub fn check_main(args: &[String]) -> i32 {
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--agente" => agent = it.next().cloned().unwrap_or_default(),
+            "--agente" | "--agent" => agent = it.next().cloned().unwrap_or_default(),
             "--file" => file = it.next().map(PathBuf::from),
-            "--permessi" => perms = Perms::from_id(it.next().map(String::as_str).unwrap_or("wire")),
+            "--permessi" | "--perms" => perms = Perms::from_id(it.next().map(String::as_str).unwrap_or("wire")),
             "--url" => url = it.next().cloned().unwrap_or_default(),
-            "--modello" => model = it.next().cloned().unwrap_or_default(),
-            "--protocollo" => protocol = it.next().cloned().unwrap_or_default(),
+            "--modello" | "--model" => model = it.next().cloned().unwrap_or_default(),
+            "--protocollo" | "--protocol" => protocol = it.next().cloned().unwrap_or_default(),
             "-h" | "--help" => {
-                println!("Uso: wire-orchestrator-agent prova-agente [--agente api:<id>|acp:claude|codex|opencode|gemini] [--url URL --modello M [--protocollo openai|anthropic]] [--file cattura] [--permessi ask|wire|all] [messaggio]");
+                println!("{}", crate::tf!("Uso: wire-orchestrator-agent prova-agente [--agente api:<id>|acp:claude|codex|opencode|gemini] [--url URL --modello M [--protocollo openai|anthropic]] [--file cattura] [--permessi ask|wire|all] [messaggio]", "Usage: wire-orchestrator-agent check-agent [--agent api:<id>|acp:claude|codex|opencode|gemini] [--url URL --model M [--protocol openai|anthropic]] [--file capture] [--perms ask|wire|all] [message]"));
                 return 0;
             }
             // An unknown option is a typing mistake, never a message for the agent.
             w if w.starts_with("--") => {
-                eprintln!("Opzione sconosciuta: {w}. Con --help vedi quelle che esistono.");
+                eprintln!("{}", crate::tf!("Opzione sconosciuta: {w}. Con --help vedi quelle che esistono.", "Unknown option: {w}. --help shows the ones that exist."));
                 return 2;
             }
             w => words.push(w.to_owned()),
         }
     }
-    let message = if words.is_empty() { "Guarda lo stato della finestra e dimmi in due frasi cosa è aperto.".to_owned() } else { words.join(" ") };
+    let message = if words.is_empty() { crate::t!("Guarda lo stato della finestra e dimmi in due frasi cosa è aperto.", "Look at the status of the window and tell me in two sentences what is open.").to_owned() } else { words.join(" ") };
     let in_app = if !url.is_empty() {
-        Some(api::ApiAgent { id: "prova".into(), name: "Prova".into(), protocol: if protocol.is_empty() { "openai".into() } else { protocol }, url, model, needs_key: false })
+        Some(api::ApiAgent { id: "prova".into(), name: crate::t!("Prova", "Check").into(), protocol: if protocol.is_empty() { "openai".into() } else { protocol }, url, model, needs_key: false })
     } else if let Some(id) = agent.strip_prefix("api:") {
         match state::Prefs::load().api_agents.into_iter().find(|a| a.id == id) {
             Some(a) => Some(a),
             None => {
-                eprintln!("Nessun agente «{id}» nelle impostazioni.");
+                eprintln!("{}", crate::tf!("Nessun agente «{id}» nelle impostazioni.", "No agent «{id}» in the settings."));
                 return 1;
             }
         }
@@ -60,20 +60,20 @@ pub fn check_main(args: &[String]) -> i32 {
     let sh = Shared::new(true);
     if let Some(f) = &file {
         if let Err(e) = sh.open(f) {
-            eprintln!("Non riesco ad aprire {}: {e}", f.display());
+            eprintln!("{}", crate::tf!("Non riesco ad aprire {}: {e}", "Cannot open {}: {e}", f.display()));
             return 1;
         }
     }
     let (conn, instructions) = if let Some(a) = in_app {
         let instructions = format!("{INSTRUCTIONS}{}", crate::kit::instructions_in_app());
-        println!("» squadra: {} sub agent (dentro l'app, con lo strumento squadra)", crate::kit::AGENTS.len());
-        println!("» {} · modello {} · permessi: {}", a.name, a.model, perms.label());
+        println!("{}", crate::tf!("» squadra: {} sub agent (dentro l'app, con lo strumento squadra)", "» team: {} sub agents (inside the app, with the team tool)", crate::kit::AGENTS.len()));
+        println!("{}", crate::tf!("» {} · modello {} · permessi: {}", "» {} · model {} · permissions: {}", a.name, a.model, perms.label()));
         let setup = api::Setup { agent: a, sh: sh.clone(), instructions: instructions.clone(), turn_limit: 0, transport: api::curl_transport() };
         (Engine::Api(api::Conn::start(setup, Arc::new(|| {}))), instructions)
     } else {
         let agent = agent.strip_prefix("acp:").unwrap_or(&agent).to_owned();
         let Some(kind) = acp::agent(&agent).filter(acp::installed).or_else(acp::first_installed) else {
-            eprintln!("Nessun agente installato (Claude Code, Codex, OpenCode o Gemini CLI). Per l'agente dentro l'app: --agente api:<id> oppure --url … --modello ….");
+            eprintln!("{}", crate::tf!("Nessun agente installato (Claude Code, Codex, OpenCode o Gemini CLI). Per l'agente dentro l'app: --agente api:<id> oppure --url … --modello ….", "No agent installed (Claude Code, Codex, OpenCode or Gemini CLI). For the agent inside the app: --agent api:<id> or --url … --model …."));
             return 1;
         };
         crate::bridge::serve(sh.clone(), None, None);
@@ -82,8 +82,8 @@ pub fn check_main(args: &[String]) -> i32 {
         let _ = std::fs::create_dir_all(&cwd);
         let mcp = acp::mcp_stdio("wire", &exe, &["mcp"], &[("WIRE_AGENT_PORT_FILE", port_file.display().to_string()), ("WIRE_AGENT_SESSION", sh.session.clone())]);
         let (mcp, meta, instructions) = dock::session_kit(kind, mcp);
-        println!("» squadra: {} sub agent{}", crate::kit::AGENTS.len(), if meta.is_some() { " (caricati come sub agent veri)" } else { " (come ruoli nelle istruzioni)" });
-        println!("» {} · permessi: {}", kind.title, perms.label());
+        println!("{}", crate::tf!("» squadra: {} sub agent{}", "» team: {} sub agents{}", crate::kit::AGENTS.len(), if meta.is_some() { crate::t!(" (caricati come sub agent veri)", " (loaded as real sub agents)") } else { crate::t!(" (come ruoli nelle istruzioni)", " (as roles in the instructions)") }));
+        println!("{}", crate::tf!("» {} · permessi: {}", "» {} · permissions: {}", kind.title, perms.label()));
         (Engine::Acp(acp::Conn::start(acp::Setup { kind, cwd, mcp, instructions: instructions.clone(), model: None, meta }, Arc::new(|| {}))), instructions)
     };
     let started = Instant::now();
@@ -93,7 +93,7 @@ pub fn check_main(args: &[String]) -> i32 {
     while started.elapsed().as_secs() < 600 {
         if let Ok(log) = sh.log.lock() {
             for l in &log[seen..] {
-                println!("\n  ▸ {} — {}{}", l.tool, l.text, if l.ok { "" } else { " (errore)" });
+                println!("\n  ▸ {} — {}{}", l.tool, l.text, if l.ok { "" } else { crate::t!(" (errore)", " (error)") });
             }
             seen = log.len();
         }
@@ -101,15 +101,15 @@ pub fn check_main(args: &[String]) -> i32 {
         match e {
             Event::Status(s) => println!("» {s}"),
             Event::Ready { agent, version, system_prompt } => {
-                println!("» collegato a {agent} {version} (istruzioni come prompt di sistema: {})", if system_prompt { "sì" } else { "no" });
+                println!("{}", crate::tf!("» collegato a {agent} {version} (istruzioni come prompt di sistema: {})", "» connected to {agent} {version} (instructions as system prompt: {})", if system_prompt { crate::t!("sì", "yes") } else { "no" }));
                 let mut blocks = vec![context_free(&sh), message.clone()];
                 if !system_prompt {
-                    blocks.insert(0, format!("[Istruzioni di Wire Orchestrator Agent]\n{instructions}"));
+                    blocks.insert(0, format!("[Instructions of Wire Orchestrator Agent]\n{instructions}"));
                 }
                 println!("> {message}");
                 conn_prompt(&conn, blocks);
             }
-            Event::Models { choices, current, .. } => println!("» modelli: {} (in uso: {current})", choices.iter().map(|(v, _)| v.as_str()).collect::<Vec<_>>().join(", ")),
+            Event::Models { choices, current, .. } => println!("{}", crate::tf!("» modelli: {} (in uso: {current})", "» models: {} (in use: {current})", choices.iter().map(|(v, _)| v.as_str()).collect::<Vec<_>>().join(", "))),
             Event::Text(t) => {
                 print!("{t}");
                 let _ = out.flush();
@@ -122,14 +122,14 @@ pub fn check_main(args: &[String]) -> i32 {
             Event::Permission { id, name, options, .. } => match auto_option(perms.id(), &name, &options) {
                 Some(o) => conn_answer(&conn, &id, Some(&o)),
                 None => {
-                    println!("\n  ✕ permesso negato: {name}");
+                    println!("{}", crate::tf!("\n  ✕ permesso negato: {name}", "\n  ✕ permission denied: {name}"));
                     let reject = options.iter().find(|o| o.kind.starts_with("reject")).map(|o| o.id.clone());
                     conn_answer(&conn, &id, reject.as_deref());
                 }
             },
             Event::Cost(_) => {}
             Event::TurnEnd { stop, error } => {
-                println!("\n» fine del turno: {stop}{} ({:.0} s)", error.map(|e| format!(" — {e}")).unwrap_or_default(), started.elapsed().as_secs_f64());
+                println!("{}", crate::tf!("\n» fine del turno: {stop}{} ({:.0} s)", "\n» end of the turn: {stop}{} ({:.0} s)", error.map(|e| format!(" — {e}")).unwrap_or_default(), started.elapsed().as_secs_f64()));
                 code = 0;
                 break;
             }
@@ -138,7 +138,7 @@ pub fn check_main(args: &[String]) -> i32 {
                 break;
             }
             Event::Closed(t) => {
-                eprintln!("✕ il programma dell'agente si è chiuso {t}");
+                eprintln!("{}", crate::tf!("✕ il programma dell'agente si è chiuso {t}", "✕ the agent's program closed {t}"));
                 break;
             }
         }
@@ -175,5 +175,5 @@ fn conn_answer(c: &Engine, id: &serde_json::Value, option: Option<&str>) {
 /// The context line for the check (the same words the window sends).
 fn context_free(sh: &Shared) -> String {
     let st = sh.st();
-    if st.rows.is_empty() { "[Contesto da Wire Orchestrator Agent — nessuna cattura aperta.]".to_owned() } else { format!("[Contesto da Wire Orchestrator Agent — aperto: {}, {} pacchetti.]", st.source, st.rows.len()) }
+    if st.rows.is_empty() { "[Context from Wire Orchestrator Agent — no capture open.]".to_owned() } else { format!("[Context from Wire Orchestrator Agent — open: {}, {} packets.]", st.source, st.rows.len()) }
 }

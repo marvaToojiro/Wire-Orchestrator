@@ -29,7 +29,7 @@ pub struct AgentKind {
 }
 
 pub const AGENTS: [AgentKind; 4] = [
-    AgentKind { id: "claude", title: "Claude Code", needs: "claude", command: "npx", args: &["-y", "@agentclientprotocol/claude-agent-acp"], login: "claude, poi /login" },
+    AgentKind { id: "claude", title: "Claude Code", needs: "claude", command: "npx", args: &["-y", "@agentclientprotocol/claude-agent-acp"], login: "claude, then /login" },
     AgentKind { id: "codex", title: "Codex", needs: "codex", command: "npx", args: &["-y", "@agentclientprotocol/codex-acp"], login: "codex login" },
     AgentKind { id: "opencode", title: "OpenCode", needs: "opencode", command: "opencode", args: &["acp"], login: "opencode auth login" },
     AgentKind { id: "gemini", title: "Gemini CLI", needs: "gemini", command: "gemini", args: &["--experimental-acp"], login: "gemini" },
@@ -202,14 +202,14 @@ impl Conn {
     fn open(self, setup: Setup) {
         let kind = setup.kind;
         let Some(program) = find(kind.command) else {
-            self.emit(Event::Failed(format!("Non trovo «{}» su questo computer: serve per avviare {}.", kind.command, kind.title)));
+            self.emit(Event::Failed(crate::tf!("Non trovo «{}» su questo computer: serve per avviare {}.", "I cannot find «{}» on this computer: it is needed to start {}.", kind.command, kind.title)));
             return;
         };
         if find(kind.needs).is_none() {
-            self.emit(Event::Failed(format!("{} non è installato su questo computer.", kind.title)));
+            self.emit(Event::Failed(crate::tf!("{} non è installato su questo computer.", "{} is not installed on this computer.", kind.title)));
             return;
         }
-        self.emit(Event::Status(if kind.command == "npx" { format!("Avvio {} (la prima volta scarica il suo programma ACP, serve la rete)…", kind.title) } else { format!("Avvio {}…", kind.title) }));
+        self.emit(Event::Status(if kind.command == "npx" { crate::tf!("Avvio {} (la prima volta scarica il suo programma ACP, serve la rete)…", "Starting {} (the first time it downloads its ACP program, the network is needed)…", kind.title) } else { crate::tf!("Avvio {}…", "Starting {}…", kind.title) }));
         let mut cmd = Command::new(&program);
         cmd.args(kind.args).current_dir(&setup.cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         if let Some(dir) = program.parent() {
@@ -223,7 +223,7 @@ impl Conn {
         let mut child = match cmd.spawn() {
             Ok(c) => c,
             Err(e) => {
-                self.emit(Event::Failed(format!("Non riesco ad avviare {}: {e}", kind.title)));
+                self.emit(Event::Failed(crate::tf!("Non riesco ad avviare {}: {e}", "Cannot start {}: {e}", kind.title)));
                 return;
             }
         };
@@ -259,7 +259,7 @@ impl Conn {
         let init = match init {
             Ok(v) => v,
             Err(e) => {
-                self.emit(Event::Failed(format!("{} non ha risposto all'avvio: {}", kind.title, error_text(&e, &tail))));
+                self.emit(Event::Failed(crate::tf!("{} non ha risposto all'avvio: {}", "{} did not answer at start: {}", kind.title, error_text(&e, &tail))));
                 self.kill();
                 return;
             }
@@ -280,13 +280,13 @@ impl Conn {
             Err(e) => {
                 let text = error_text(&e, &tail);
                 let auth = e.get("code").and_then(Value::as_i64) == Some(-32000) || text.to_lowercase().contains("auth") || text.to_lowercase().contains("login");
-                self.emit(Event::Failed(if auth { format!("{} chiede di accedere: apri il Terminale e scrivi {}; poi riprova. ({text})", kind.title, kind.login) } else { format!("{} non ha aperto la sessione: {text}", kind.title) }));
+                self.emit(Event::Failed(if auth { crate::tf!("{} chiede di accedere: apri il Terminale e scrivi {}; poi riprova. ({text})", "{} asks you to log in: open the Terminal and type {}; then try again. ({text})", kind.title, kind.login) } else { crate::tf!("{} non ha aperto la sessione: {text}", "{} did not open the session: {text}", kind.title) }));
                 self.kill();
                 return;
             }
         };
         let Some(sid) = new.get("sessionId").and_then(Value::as_str).map(str::to_owned) else {
-            self.emit(Event::Failed(format!("{} non ha dato un numero di sessione.", kind.title)));
+            self.emit(Event::Failed(crate::tf!("{} non ha dato un numero di sessione.", "{} gave no session number.", kind.title)));
             self.kill();
             return;
         };
@@ -328,7 +328,7 @@ impl Conn {
                     let p = msg.get("params").cloned().unwrap_or(Value::Null);
                     self.emit(parse_permission(id, &p));
                 }
-                (Some(_), Some(id)) => self.send(json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": "Wire Orchestrator Agent non offre questo metodo"}})),
+                (Some(_), Some(id)) => self.send(json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": "Wire Orchestrator Agent does not offer this method"}})),
                 (Some("session/update"), None) => {
                     if let Some(e) = msg.pointer("/params/update").and_then(parse_update) {
                         self.emit(e);
@@ -338,7 +338,7 @@ impl Conn {
             }
         }
         for (_, tx) in self.pending.lock().unwrap_or_else(|e| e.into_inner()).drain() {
-            let _ = tx.send(Err(json!({"message": "il programma dell'agente si è chiuso"})));
+            let _ = tx.send(Err(json!({"message": crate::t!("il programma dell'agente si è chiuso", "the agent's program closed")})));
         }
         std::thread::sleep(Duration::from_millis(150));
         let t = tail.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -361,7 +361,7 @@ impl Conn {
     }
 
     fn call(&self, method: &str, params: Value, wait: Duration) -> Result<Value, Value> {
-        self.request(method, params).recv_timeout(wait).unwrap_or_else(|_| Err(json!({"message": "nessuna risposta in tempo"})))
+        self.request(method, params).recv_timeout(wait).unwrap_or_else(|_| Err(json!({"message": crate::t!("nessuna risposta in tempo", "no answer in time")})))
     }
 
     pub fn session(&self) -> Option<String> {
@@ -370,7 +370,7 @@ impl Conn {
 
     pub fn prompt(&self, blocks: Vec<String>) {
         let Some(sid) = self.session() else {
-            self.emit(Event::TurnEnd { stop: "error".into(), error: Some("la sessione non è aperta".into()) });
+            self.emit(Event::TurnEnd { stop: "error".into(), error: Some(crate::t!("la sessione non è aperta", "the session is not open").into()) });
             return;
         };
         let prompt: Vec<Value> = blocks.into_iter().filter(|b| !b.is_empty()).map(|t| json!({"type": "text", "text": t})).collect();
@@ -379,8 +379,8 @@ impl Conn {
         std::thread::spawn(move || {
             let e = match rx.recv() {
                 Ok(Ok(v)) => Event::TurnEnd { stop: v.get("stopReason").and_then(Value::as_str).unwrap_or("end_turn").to_owned(), error: None },
-                Ok(Err(e)) => Event::TurnEnd { stop: "error".into(), error: Some(e.get("message").and_then(Value::as_str).unwrap_or("errore").to_owned()) },
-                Err(_) => Event::TurnEnd { stop: "error".into(), error: Some("il programma dell'agente si è chiuso".into()) },
+                Ok(Err(e)) => Event::TurnEnd { stop: "error".into(), error: Some(e.get("message").and_then(Value::as_str).unwrap_or(crate::t!("errore", "error")).to_owned()) },
+                Err(_) => Event::TurnEnd { stop: "error".into(), error: Some(crate::t!("il programma dell'agente si è chiuso", "the agent's program closed").into()) },
             };
             me.emit(e);
         });
@@ -423,7 +423,7 @@ impl Conn {
 }
 
 fn error_text(e: &Value, tail: &Arc<Mutex<String>>) -> String {
-    let mut s = e.get("message").and_then(Value::as_str).unwrap_or("errore").to_owned();
+    let mut s = e.get("message").and_then(Value::as_str).unwrap_or(crate::t!("errore", "error")).to_owned();
     if let Some(d) = e.get("data") {
         let d = d.as_str().map(str::to_owned).unwrap_or_else(|| d.to_string());
         if !d.is_empty() && d != "null" {

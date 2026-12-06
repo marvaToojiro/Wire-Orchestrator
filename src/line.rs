@@ -9,7 +9,7 @@ use crate::widgets as w;
 use crate::window::App;
 use egui::{Align2, Key, Modifiers, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
 
-pub use crate::commands::{COMMANDS, suggestions};
+pub use crate::commands::{commands, suggestions};
 
 /// Run what was typed: one of the line's commands, or a message to the agent.
 fn run_line(app: &mut App, line: String) {
@@ -45,7 +45,7 @@ pub fn command_line(app: &mut App, ui: &mut Ui) {
     if app.dock.unseen || waiting {
         p.circle_filled(pos2(chev.right() - 3.0, chev.top() + 4.0), 3.0, CMD_ACCENT);
     }
-    if cr.on_hover_text(if app.dock.history_open { "Nascondi la cronologia comandi (Esc)" } else { "Cronologia comandi: la conversazione con l'agente" }).clicked() {
+    if cr.on_hover_text(if app.dock.history_open { crate::t!("Nascondi la cronologia comandi (Esc)", "Hide the command history (Esc)") } else { crate::t!("Cronologia comandi: la conversazione con l'agente", "Command history: the conversation with the agent") }).clicked() {
         app.dock.history_open = !app.dock.history_open;
         app.dock.unseen = false;
     }
@@ -58,13 +58,13 @@ pub fn command_line(app: &mut App, ui: &mut Ui) {
         }
         let stopping = app.dock.stopping.is_some();
         p.rect_filled(Rect::from_center_size(stop.center(), vec2(9.0, 9.0)), 1.5, if stopping { CMD_HINT } else { CMD_BAD });
-        if sr.on_hover_text("Arresta l'agente (Esc). I messaggi in coda restano in coda.").clicked() {
+        if sr.on_hover_text(crate::t!("Arresta l'agente (Esc). I messaggi in coda restano in coda.", "Stop the agent (Esc). Queued messages stay queued.")).clicked() {
             app.dock.request_stop();
         }
         right = stop.left() - 6.0;
         let text = match app.dock.turn {
-            Some(s) => format!("Sta pensando da {}", w::span(s.elapsed().as_secs_f64())),
-            None => "Avvio…".to_owned(),
+            Some(s) => crate::tf!("Sta pensando da {}", "Thinking for {}", w::span(s.elapsed().as_secs_f64())),
+            None => crate::t!("Avvio…", "Starting…").to_owned(),
         };
         let g = p.layout_no_wrap(text, prop(11.5), CMD_WORKING);
         right -= g.size().x;
@@ -89,7 +89,7 @@ pub fn command_line(app: &mut App, ui: &mut Ui) {
             }
             if tab {
                 let i = sugg[app.dock.sugg.unwrap_or(0).min(sugg.len() - 1)];
-                app.dock.input = format!("{} ", COMMANDS[i].0);
+                app.dock.input = format!("{} ", commands()[i].0);
                 app.dock.sugg = None;
                 move_cursor_to_end(ui.ctx(), id, &app.dock.input);
             }
@@ -116,7 +116,7 @@ pub fn command_line(app: &mut App, ui: &mut Ui) {
             app.dock.sugg = None;
         }
     }
-    let hint = if busy { "Metti in coda un messaggio per quando l'agente avrà terminato" } else { "Chiedi all'agente o digita un comando (AIUTO)" };
+    let hint = if busy { crate::t!("Metti in coda un messaggio per quando l'agente avrà terminato", "Queue a message for when the agent has finished") } else { crate::t!("Chiedi all'agente o digita un comando (AIUTO)", "Ask the agent or type a command (HELP)") };
     let te = egui::TextEdit::singleline(&mut app.dock.input).id(id).frame(egui::Frame::NONE).desired_width(edit.width()).font(prop(13.0)).text_color(CMD_INK).hint_text(RichText::new(hint).color(CMD_HINT));
     let resp = fc.add(te);
     if std::mem::take(&mut app.dock.focus_input) {
@@ -130,9 +130,9 @@ pub fn command_line(app: &mut App, ui: &mut Ui) {
     let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
     if enter {
         let line = match app.dock.sugg.and_then(|s| sugg.get(s)) {
-            Some(&i) if COMMANDS[i].1.is_empty() || COMMANDS[i].1.starts_with('[') => COMMANDS[i].0.to_owned(),
+            Some(&i) if commands()[i].1.is_empty() || commands()[i].1.starts_with('[') => commands()[i].0.to_owned(),
             Some(&i) => {
-                app.dock.input = format!("{} ", COMMANDS[i].0);
+                app.dock.input = format!("{} ", commands()[i].0);
                 app.dock.focus_input = true;
                 String::new()
             }
@@ -154,7 +154,7 @@ pub fn command_line(app: &mut App, ui: &mut Ui) {
             egui::Frame::new().fill(CMD_BAR).stroke(Stroke::new(1.0, CMD_BAR_LINE)).corner_radius(4).inner_margin(4).show(ui, |ui| {
                 ui.set_width(bar.width() - 10.0);
                 for (k, &i) in sugg.iter().enumerate() {
-                    let (name, args, what) = COMMANDS[i];
+                    let (name, args, what) = commands()[i];
                     let (r, rr) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::click());
                     if app.dock.sugg == Some(k) || rr.hovered() {
                         ui.painter().rect_filled(r, 3.0, CMD_HOVER);
@@ -206,12 +206,12 @@ fn history(app: &mut App, ui: &mut Ui, bar: Rect) {
                 egui::Frame::NONE.inner_margin(egui::Margin { left: 12, right: 8, top: 6, bottom: 6 }).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.set_min_height(26.0);
-                        ui.label(RichText::new("Cronologia comandi").font(plex_semibold(13.0)).color(INK));
+                        ui.label(RichText::new(crate::t!("Cronologia comandi", "Command history")).font(plex_semibold(13.0)).color(INK));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if w::glyph_button(ui, w::Glyph::Restore, "Nascondi (Esc)").clicked() {
+                            if w::glyph_button(ui, w::Glyph::Restore, crate::t!("Nascondi (Esc)", "Hide (Esc)")).clicked() {
                                 close = true;
                             }
-                            if w::glyph_button(ui, w::Glyph::NewChat, "Nuova chat (NUOVA)").clicked() {
+                            if w::glyph_button(ui, w::Glyph::NewChat, crate::t!("Nuova chat (NUOVA)", "New chat (NEW)")).clicked() {
                                 clear = true;
                             }
                         });
@@ -228,7 +228,7 @@ fn history(app: &mut App, ui: &mut Ui, bar: Rect) {
                         ui.set_width(ui.available_width());
                         ui.spacing_mut().item_spacing.y = 10.0;
                         if app.dock.items.is_empty() {
-                            w::text(ui, "Qui compare la conversazione con l'agente: le risposte, gli strumenti che usa e i permessi che chiede. Scrivi una domanda nella riga qui sotto, o un comando (AIUTO per l'elenco).", plex(LABEL), DIM);
+                            w::text(ui, crate::t!("Qui compare la conversazione con l'agente: le risposte, gli strumenti che usa e i permessi che chiede. Scrivi una domanda nella riga qui sotto, o un comando (AIUTO per l'elenco).", "The conversation with the agent appears here: the answers, the tools it uses and the permissions it asks for. Write a question in the line below, or a command (HELP for the list)."), plex(LABEL), DIM);
                         }
                         crate::chat::transcript(app, ui);
                     });

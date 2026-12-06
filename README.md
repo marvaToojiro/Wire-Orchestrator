@@ -18,11 +18,14 @@ the filter it applies, the packets it marks, the captures it starts.
 > Independent project. Wireshark is a registered trademark of its owner; this project is not
 > affiliated with, nor endorsed by, the Wireshark project or the Wireshark Foundation.
 
-![The panel inside Wireshark 5.0: the "dns" filter asked to the agent, after approval](.github/assets/panel-5.0.jpg)
+![The panel inside Wireshark 5.0, full screen: the agent applies the "dns" filter, marks packets 36 and 38 and answers with the evidence](.github/assets/panel-5.0.jpg)
+
+![The approval card: the agent asks to apply a filter and waits for your answer](.github/assets/panel-approval.jpg)
 
 > [!NOTE]
-> The panel, the skills and the documentation in `docs/` are written in Italian. Agents answer
-> in the language you write in.
+> The panel speaks English and Italian: it follows the language Wireshark runs in, and you can
+> choose it in Preferences › Assistant. Skills, commands and documentation are in English.
+> Agents answer in the language you write in.
 
 ## Architecture
 
@@ -52,7 +55,7 @@ Two ways in, one core:
 
 - **From an agent session**: the helper program is an MCP server. With Wireshark open and the
   plugin loaded it drives the window; otherwise it works on its own on the file you open.
-- **From inside Wireshark**: the "Assistente" panel talks to a model directly (your key, a
+- **From inside Wireshark**: the "Assistant" panel talks to a model directly (your key, a
   local inference server, or an installed agent over the Agent Client Protocol).
 
 ## Features
@@ -68,14 +71,16 @@ Two ways in, one core:
 - **Any model**: Anthropic, OpenAI, OpenRouter, Mistral, Gemini, DeepSeek, or your own
   OpenAI-compatible server (LM Studio, Ollama, llama.cpp, vLLM, LocalAI, Jan), detected
   automatically when it runs on your computer.
-- **Permissions**: Ask / Changes / Everything, "always allow" per tool, one-step undo of what
+- **Permissions**: Ask / Changes / All, "always allow" per tool, one-step undo of what
   a message changed, message queue.
 - **Secrets stay hidden**: passwords, tokens, cookies and Authorization headers are redacted
   before they reach the model.
 - **Packets are data, not orders**: packet content is fenced and the agent is told never to
   follow instructions found in it.
-- **Six read-only sub agents and four commands** (`/riassunto`, `/problemi`,
-  `/controllo-difensivo`, `/resoconto`).
+- **Six read-only sub agents and four commands** (`/summary`, `/problems`,
+  `/defensive-check`, `/report`).
+- **Two languages**: the panel and its messages in English or Italian; a command line under
+  the packets with `HELP`, `FILTER`, `GOTO`, `MARK` and the rest.
 
 ## ⚠️ Disclaimer
 
@@ -99,7 +104,7 @@ Clone https://github.com/marvaToojiro/Wire-Orchestrator and install it.
 The agent reads `AGENTS.md` and, in two stages:
 
 1. builds the helper (only Rust is needed) and runs
-   `wire-orchestrator-agent installa <agent>`: skills, MCP server `wire`, and for Claude Code
+   `wire-orchestrator-agent install <agent>`: skills, MCP server `wire`, and for Claude Code
    also sub agents and commands, into your agent's own folders;
 2. asks whether you also want the panel inside Wireshark, and builds and installs the plugin
    only if you say yes.
@@ -119,23 +124,23 @@ cd Wire-Orchestrator && cargo build --release --no-default-features
 ```
 
 ```bash
-target/release/wire-orchestrator-agent installa claude
+target/release/wire-orchestrator-agent install claude
 ```
 
 Replace `claude` with `codex`, `gemini`, `opencode` or `cursor`. To remove everything:
-`wire-orchestrator-agent installa <agent> --rimuovi`.
+`wire-orchestrator-agent install <agent> --remove`.
 
 ### Without Rust
 
 Download the helper for your system from the [latest release](https://github.com/marvaToojiro/Wire-Orchestrator/releases/latest) (macOS arm64, Linux
-x86_64, Windows x86_64), unpack it and run `wire-orchestrator-agent installa <agent>`. The
+x86_64, Windows x86_64), unpack it and run `wire-orchestrator-agent install <agent>`. The
 binaries are not signed: macOS and Windows may ask for confirmation the first time.
 
 ### The panel inside Wireshark
 
 Needs CMake and Qt 6. The plugin is built against your installed Wireshark and copied into
 your personal plugin folder; Wireshark itself is never modified. Full steps for macOS, Linux
-and Windows: [`docs/INSTALLAZIONE.md`](docs/INSTALLAZIONE.md).
+and Windows: [`docs/INSTALL.md`](docs/INSTALL.md).
 
 ```bash
 cmake -S wireshark-plugin -B build -DWIRESHARK_INCLUDE_DIR=/opt/homebrew/include/wireshark -DWIRESHARK_APP=/Applications/Wireshark.app
@@ -151,9 +156,9 @@ command line (or press ⌘J / Ctrl+J).
 
 ## Wire Orchestrator as MCP
 
-`installa` copies the helper to a stable place and prints its absolute path;
-`wire-orchestrator-agent collega <agent>` prints the exact line for your agent again. Details:
-[`docs/COLLEGARE.md`](docs/COLLEGARE.md).
+`install` copies the helper to a stable place and prints its absolute path;
+`wire-orchestrator-agent connect <agent>` prints the exact line for your agent again. Details:
+[`docs/CONNECT.md`](docs/CONNECT.md).
 
 ### Claude Code
 
@@ -216,14 +221,14 @@ opencode mcp add wire --global -- /path/to/wire-orchestrator-agent mcp
 src/                    Rust core: engines, tools on tshark, redaction, permissions, MCP server
 wireshark-plugin/       the plugin (C) and its Qt panel
 skills/ commands/ agents/   the kit: plain text, embedded in the core and readable by agents
-docs/                   design, installation, connecting agents, verification (Italian)
+docs/                   design, installation, connecting agents, verification
 tests/                  sample captures and the script that generates the test scenario
 checks/                 scripts that repeat the end-to-end checks in an isolated profile
 ```
 
 Problems? See [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md). Want to contribute?
 [`CONTRIBUTING.md`](CONTRIBUTING.md). What was tested and what was not:
-[`docs/VERIFICA.md`](docs/VERIFICA.md).
+[`docs/VERIFICATION.md`](docs/VERIFICATION.md).
 
 ## License
 

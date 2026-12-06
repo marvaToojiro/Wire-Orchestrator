@@ -1,7 +1,7 @@
 # Wire Orchestrator Agent
 
-Le istruzioni per gli agenti, Claude Code compreso, sono in AGENTS.md: installazione in due
-tempi (prima nella sessione, poi, solo se la persona lo vuole, il pannello dentro Wireshark),
-uso degli strumenti `wire_*` e regole per chi lavora sul codice.
+The instructions for agents, Claude Code included, are in AGENTS.md: installation in two
+stages (first into the session, then, only if the person wants it, the panel inside
+Wireshark), use of the `wire_*` tools and rules for whoever works on the code.
 
 @AGENTS.md

@@ -1,14 +1,14 @@
-# Prove
+# Tests
 
-`cargo test` esegue tutto. Serve un Wireshark installato: le prove usano `tshark` e `dftest`
-per controllare gli strumenti e ogni filtro citato nelle skill.
+`cargo test` runs everything. An installed Wireshark is needed: the tests use `tshark` and
+`dftest` to check the tools and every filter cited in the skills.
 
-| File | Che cos'è |
+| File | What it is |
 |---|---|
-| `scenario.pcap` | cattura inventata, 294 pacchetti con soli indirizzi di documentazione (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24): errori DNS, nomi da tunnel, un server lento, ritrasmissioni, finestra zero, una scansione di 24 porte, un contatto regolare ogni 30 s |
-| `make_scenario.py` | lo script che la genera: `python3 tests/make_scenario.py` |
-| `creds.pcapng` | due richieste HTTP con credenziali finte, per le prove dell'oscuramento |
-| `sample.pcapng` | 125 pacchetti casuali di cinque tipi, per le prove di caricamento |
+| `scenario.pcap` | made-up capture, 294 packets with documentation addresses only (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24): DNS errors, tunnel-like names, a slow server, retransmissions, zero window, a scan of 24 ports, a regular contact every 30 s |
+| `make_scenario.py` | the script that generates it: `python3 tests/make_scenario.py` |
+| `creds.pcapng` | two HTTP requests with fake credentials, for the tests of the hiding of secrets |
+| `sample.pcapng` | 125 random packets of five kinds, for the loading tests |
 
-Nessuna cattura contiene traffico reale. `WOA_WRITE=1 cargo test` riscrive i file `agents/*.md`
-a partire da `src/kit.rs`.
+No capture contains real traffic. `WOA_WRITE=1 cargo test` rewrites the `agents/*.md` files
+from `src/kit.rs`.

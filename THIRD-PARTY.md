@@ -1,50 +1,50 @@
-# Componenti di terzi
+# Third-party components
 
-Wire Orchestrator Agent è distribuito con la GNU General Public License, versione 2 o successiva
-(`LICENSE`). Questo file elenca ciò che non è degli autori e con quale licenza entra nei programmi.
+Wire Orchestrator Agent is distributed under the GNU General Public License, version 2 or later
+(`LICENSE`). This file lists what does not belong to the authors and under which licence it
+enters the programs.
 
 ## Wireshark
 
-Il plugin (`wire_orchestrator.so` e `wire_orchestrator_ui`) si compila con le intestazioni di
-Wireshark e si carica nel suo processo. Wireshark è distribuito con la licenza
-GPL-2.0-or-later; per questo anche il plugin lo è. Nessun file di Wireshark è copiato in questo
-repository né nei pacchetti compilati.
+The plugin (`wire_orchestrator.so` and `wire_orchestrator_ui`) is built with Wireshark's
+headers and is loaded into its process. Wireshark is distributed under the
+GPL-2.0-or-later licence; for this reason the plugin is too. No Wireshark file is copied into
+this repository nor into the built packages.
 
 ## Qt
 
-Il pannello usa Qt 6 (LGPL-3.0) collegandosi dinamicamente alle librerie Qt già presenti dentro
-Wireshark. Qt non viene ridistribuito.
+The panel uses Qt 6 (LGPL-3.0), linking dynamically to the Qt libraries already present inside
+Wireshark. Qt is not redistributed.
 
-## Caratteri
+## Fonts
 
-| Carattere | Dove | Licenza |
+| Font | Where | Licence |
 |---|---|---|
-| IBM Plex Sans, IBM Plex Mono | dentro il pannello e il programma di aiuto | SIL OFL 1.1 (`assets/fonts/OFL-IBMPlex.txt`) |
-| Figtree | dentro il programma di aiuto | SIL OFL 1.1 (`assets/fonts/OFL-Figtree.txt`) |
-| JetBrains Mono | dentro il programma di aiuto | SIL OFL 1.1 (`assets/fonts/OFL-JetBrainsMono.txt`) |
+| IBM Plex Sans, IBM Plex Mono | inside the panel and the helper program | SIL OFL 1.1 (`assets/fonts/OFL-IBMPlex.txt`) |
+| Figtree | inside the helper program | SIL OFL 1.1 (`assets/fonts/OFL-Figtree.txt`) |
+| JetBrains Mono | inside the helper program | SIL OFL 1.1 (`assets/fonts/OFL-JetBrainsMono.txt`) |
 
-## Librerie Rust
+## Rust libraries
 
-Dentro il plugin (nucleo costruito con `--no-default-features`): `serde`, `serde_core`,
-`serde_json`, `itoa`, `memchr`, `zmij` e, solo in compilazione, `serde_derive`, `syn`, `quote`,
-`proc-macro2`, `unicode-ident`. Tutte offrono la licenza MIT (o Unlicense), compatibile con la
-GPL versione 2.
+Inside the plugin (core built with `--no-default-features`): `serde`, `serde_core`,
+`serde_json`, `itoa`, `memchr`, `zmij` and, at build time only, `serde_derive`, `syn`, `quote`,
+`proc-macro2`, `unicode-ident`. All of them offer the MIT licence (or Unlicense), compatible
+with the GPL version 2.
 
-Dentro il programma di aiuto (`wire-orchestrator-agent`, che non si collega a Wireshark): egui,
-eframe e le loro dipendenze, circa 300 pacchetti. Quasi tutti sono «MIT OR Apache-2.0»; alcuni
-sono solo Apache-2.0, che è compatibile con la GPL versione 3 ma non con la sola versione 2: il
-programma di aiuto compilato si ridistribuisce quindi secondo la GPL versione 3 o successiva.
-L'elenco completo con le versioni si ottiene con `cargo metadata` o `cargo license`.
-Le altre licenze presenti tra quei pacchetti, tutte permissive: BSD-2-Clause e BSD-3-Clause
+Inside the helper program (`wire-orchestrator-agent`, which does not link to Wireshark): egui,
+eframe and their dependencies, about 300 packages. Almost all are «MIT OR Apache-2.0»; some
+are Apache-2.0 only, which is compatible with the GPL version 3 but not with version 2 alone:
+the built helper program is therefore redistributed under the GPL version 3 or later.
+The full list with the versions is obtained with `cargo metadata` or `cargo license`.
+The other licences found among those packages, all permissive: BSD-2-Clause and BSD-3-Clause
 (`arrayref`, `tiny-skia`), ISC (`libloading`), Zlib (`foldhash`, `slotmap`, `zlib-rs`), BSL-1.0
-(`clipboard-win`, `error-code`, solo su Windows), Unicode-3.0 (`unicode-ident`). I caratteri
-predefiniti di egui (`epaint_default_fonts`) hanno le licenze SIL OFL 1.1 e Ubuntu Font Licence
-1.0. Nessun pacchetto ha una licenza che vieta la ridistribuzione o la limita all'uso non
-commerciale.
+(`clipboard-win`, `error-code`, on Windows only), Unicode-3.0 (`unicode-ident`). egui's default
+fonts (`epaint_default_fonts`) have the SIL OFL 1.1 and Ubuntu Font Licence 1.0 licences. No
+package has a licence that forbids redistribution or limits it to non-commercial use.
 
-## Marchi
+## Trademarks
 
-Wireshark è un marchio registrato del rispettivo titolare; questo progetto è indipendente, non
-è affiliato al progetto Wireshark né alla Wireshark Foundation, non è approvato da loro e non ne
-usa il logo. Le schermate in
-`.github/assets/` mostrano la finestra di Wireshark solo per documentare il plugin.
+Wireshark is a registered trademark of its owner; this project is independent, is not
+affiliated with the Wireshark project nor with the Wireshark Foundation, is not endorsed by
+them and does not use their logo. The screenshots in `.github/assets/` show Wireshark's window
+only to document the plugin.

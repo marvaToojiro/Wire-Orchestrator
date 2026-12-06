@@ -44,9 +44,10 @@ private:
         QString instructions;
         int turnLimit = 0;
         QString tsharkPath;
+        QString language;
         bool operator==(const Draft &o) const
         {
-            return show == o.show && folded == o.folded && perms == o.perms && always == o.always && instructions == o.instructions && turnLimit == o.turnLimit && tsharkPath == o.tsharkPath;
+            return show == o.show && folded == o.folded && perms == o.perms && always == o.always && instructions == o.instructions && turnLimit == o.turnLimit && tsharkPath == o.tsharkPath && language == o.language;
         }
     };
     QWidget *section(const QString &key, const QString &title, const QString &words, bool defaultOpen, QWidget *content, QLabel **countLabel = nullptr);
@@ -78,6 +79,7 @@ private:
     QMap<QString, bool> opened_;
     QCheckBox *show_ = nullptr;
     QCheckBox *folded_ = nullptr;
+    QComboBox *language_ = nullptr;
     QWidget *permCards_ = nullptr;
     QWidget *alwaysBox_ = nullptr;
     QLabel *alwaysCount_ = nullptr;

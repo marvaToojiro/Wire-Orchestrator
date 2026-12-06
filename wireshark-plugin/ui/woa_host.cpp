@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "woa_host.h"
+#include "woa_style.h"
 
 #include <QAction>
 #include <QMenu>
@@ -108,7 +109,7 @@ QJsonObject WoaHost::handle(const QJsonObject &request)
         if (!ok) {
             ok = triggerAction("actionCaptureStart");
         }
-        return QJsonObject{{"ok", ok}, {"error", ok ? "" : "Wireshark non ha l'azione di avvio della cattura."}};
+        return QJsonObject{{"ok", ok}, {"error", ok ? "" : WT("Wireshark non ha l'azione di avvio della cattura.", "Wireshark has no action to start the capture.")}};
     }
     if (action == "refresh_interfaces") {
         // Wireshark started on a file hasn't listed the capture interfaces yet: this asks it to.
@@ -150,7 +151,7 @@ QJsonObject WoaHost::handle(const QJsonObject &request)
     if (action == "toast") {
         return QJsonObject{{"ok", true}};
     }
-    return QJsonObject{{"ok", false}, {"error", "azione sconosciuta"}};
+    return QJsonObject{{"ok", false}, {"error", WT("azione sconosciuta", "unknown action")}};
 }
 
 // The display filter now applied, read from the capture file (plugin_if_get_capture_file).

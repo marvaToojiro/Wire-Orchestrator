@@ -4,7 +4,7 @@
 //! password, token and secret keys in forms, query strings and JSON, in packet trees, bytes,
 //! packet lists and followed streams.
 
-pub const HIDDEN: &str = "[nascosto]";
+pub const HIDDEN: &str = "[hidden]";
 
 /// Key names whose values are credentials (matched inside longer names too: `access_token`,
 /// `client_secret`, `passwordConfirm`).
@@ -184,7 +184,7 @@ pub fn hex_dump(data: &[u8], masked: &[(usize, usize)], max: usize) -> String {
         s.push('\n');
     }
     if data.len() > max {
-        s.push_str(&format!("… altri {} byte\n", data.len() - max));
+        s.push_str(&format!("… {} more bytes\n", data.len() - max));
     }
     s
 }

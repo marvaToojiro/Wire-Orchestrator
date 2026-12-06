@@ -17,7 +17,7 @@ pub fn get(id: &str) -> Option<String> {
 #[cfg(target_os = "macos")]
 pub fn set(id: &str, key: &str) -> Result<(), String> {
     let out = Command::new("/usr/bin/security").args(["add-generic-password", "-U", "-s", KEYCHAIN_SERVICE, "-a", id, "-w", key.trim()]).stdout(Stdio::null()).stderr(Stdio::piped()).output().map_err(|e| e.to_string())?;
-    if out.status.success() { Ok(()) } else { Err(format!("il Portachiavi non ha salvato la chiave ({})", String::from_utf8_lossy(&out.stderr).trim())) }
+    if out.status.success() { Ok(()) } else { Err(crate::tf!("il Portachiavi non ha salvato la chiave ({})", "the Keychain did not save the key ({})", String::from_utf8_lossy(&out.stderr).trim())) }
 }
 
 #[cfg(target_os = "macos")]
@@ -72,5 +72,5 @@ pub fn delete(id: &str) {
 
 /// Where the keys go, in words (for the settings).
 pub fn place() -> &'static str {
-    if cfg!(target_os = "macos") { "Portachiavi" } else { "file privato delle chiavi" }
+    if cfg!(target_os = "macos") { crate::t!("Portachiavi", "Keychain") } else { crate::t!("file privato delle chiavi", "private key file") }
 }

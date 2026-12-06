@@ -3,7 +3,7 @@
 --
 -- Wireshark's Lua interface can read every packet of the open capture, write it to a file,
 -- add menus and apply a display filter, but it cannot add a panel to the main window, start a
--- timer, or tell which file is open (see docs/FATTIBILITA.md). This plugin therefore:
+-- timer, or tell which file is open (see docs/FEASIBILITY.md). This plugin therefore:
 --   1. exports the open capture (every packet, or only the displayed ones) to a temporary
 --      pcapng file, with a small JSON context (filter, selected packet, counts);
 --   2. starts (or wakes) the Wire Orchestrator Agent window with that context;
@@ -67,7 +67,7 @@ end
 
 local function write_file(path, text)
     local f = io.open(path, "wb")
-    if not f then return false, "non riesco a scrivere " .. path end
+    if not f then return false, "cannot write " .. path end
     f:write(text)
     f:close()
     return true
@@ -165,7 +165,7 @@ local function export_capture(path, only_displayed)
         if not dumper then
             local ok, d = pcall(Dumper.new_for_current, path)
             if not ok or not d then
-                err = "non riesco a scrivere " .. path .. ": " .. tostring(d)
+                err = "cannot write " .. path .. ": " .. tostring(d)
                 return
             end
             dumper = d
@@ -180,14 +180,14 @@ local function export_capture(path, only_displayed)
         pcall(function() dumper:close() end)
     end
     if err then return nil, err end
-    if not ok_retap then return nil, "Non riesco a rileggere i pacchetti della cattura." end
+    if not ok_retap then return nil, "Cannot read the capture's packets again." end
     return count, nil, truncated
 end
 
 local function write_context(context_path, capture_path, count, truncated, selected, only_displayed)
     local json = string.format(
         '{"source":"wireshark","version":1,"wireshark":%s,"capture":%s,"name":%s,"filter":%s,"selected":%s,"count":%s,"truncated":%s,"only_displayed":%s,"written":%s}',
-        jstr(get_version and get_version() or ""), jstr(capture_path), jstr("Cattura Wireshark"), jstr(current_filter()),
+        jstr(get_version and get_version() or ""), jstr(capture_path), jstr("Wireshark capture"), jstr(current_filter()),
         selected and tostring(selected) or "null", jnum(count), jbool(truncated), jbool(only_displayed), jnum(os.time())
     )
     return write_file(context_path, json)
@@ -203,7 +203,7 @@ end
 local function launch_agent(context_path)
     local agent = agent_path()
     if not agent then
-        return false, "Wire Orchestrator Agent non è installato: esegui install.sh (macOS/Linux) o install.ps1 (Windows), oppure scrivi il percorso del programma in agent_path.txt nella cartella dei plugin Lua."
+        return false, "Wire Orchestrator Agent is not installed: run install.sh (macOS/Linux) or install.ps1 (Windows), or write the program's path in agent_path.txt in the Lua plugin folder."
     end
     local args = " --context " .. shell_quote(context_path)
     local ok, err
@@ -215,7 +215,7 @@ local function launch_agent(context_path)
         ok, err = os.execute(shell_quote(agent) .. args .. " >/dev/null 2>&1 &")
     end
     if ok == nil or ok == false then
-        return false, "Non riesco ad avviare l'agente: " .. tostring(err)
+        return false, "Cannot start the agent: " .. tostring(err)
     end
     return true
 end
@@ -274,16 +274,16 @@ local function read_actions()
 end
 
 local function apply_filter_action(a)
-    if a.filter == nil then return "il file delle azioni non contiene un filtro" end
+    if a.filter == nil then return "the actions file holds no filter" end
     set_filter(a.filter)
     apply_filter()
-    return "Filtro applicato: " .. (a.filter == "" and "(nessuno)" or a.filter)
+    return "Filter applied: " .. (a.filter == "" and "(nessuno)" or a.filter)
 end
 
 local function highlight_marks_action(a)
     if not a.marks or #a.marks == 0 then
         pcall(set_color_filter_slot, 10, "")
-        return "Nessun pacchetto segnato dall'agente."
+        return "No packet marked by the agent."
     end
     local parts = {}
     for _, m in ipairs(a.marks) do
@@ -294,30 +294,30 @@ local function highlight_marks_action(a)
     for _, m in ipairs(a.marks) do
         lines[#lines + 1] = tostring(m[1]) .. (m[2] ~= "" and ("  —  " .. m[2]) or "")
     end
-    return "Evidenziati " .. tostring(#a.marks) .. " pacchetti segnati dall'agente (regola di colore 10):\n" .. table.concat(lines, "\n")
+    return "Highlighted " .. tostring(#a.marks) .. " packets marked by the agent (colour rule 10):\n" .. table.concat(lines, "\n")
 end
 
 local function goto_action(a)
     if not a.goto_frame then return nil end
     -- Wireshark's Lua interface has no «go to packet»: the filter narrows the list to it.
-    return "Pacchetto selezionato dall'agente: " .. tostring(a.goto_frame) .. " (per vederlo: Vai › Vai al pacchetto…)"
+    return "Packet selected by the agent: " .. tostring(a.goto_frame) .. " (to see it: Go › Go to Packet…)"
 end
 
 if gui_enabled() then
-    register_menu(MENU .. "/Apri l'agente", function()
+    register_menu(MENU .. "/Open the agent", function()
         local ok, err = open_agent(current_frame_number(), false)
         if not ok then notice(tostring(err)) end
     end, MENU_TOOLS_UNSORTED)
 
-    register_menu(MENU .. "/Apri l'agente sui pacchetti mostrati", function()
+    register_menu(MENU .. "/Open the agent on the shown packets", function()
         local ok, err = open_agent(current_frame_number(), true)
         if not ok then notice(tostring(err)) end
     end, MENU_TOOLS_UNSORTED)
 
-    register_menu(MENU .. "/Applica le azioni dell'agente (filtro e segni)", function()
+    register_menu(MENU .. "/Apply the agent's actions (filter and marks)", function()
         local a = read_actions()
         if not a then
-            notice("Nessuna azione dell'agente trovata.\n\nApri prima l'agente da Strumenti › " .. MENU .. " e chiedigli un'analisi.")
+            notice("No agent actions found.\n\nFirst open the agent from Tools › " .. MENU .. " and ask it for an analysis.")
             return
         end
         local lines = {}
@@ -328,41 +328,41 @@ if gui_enabled() then
         notice(table.concat(lines, "\n\n"))
     end, MENU_TOOLS_UNSORTED)
 
-    register_menu(MENU .. "/Applica solo il filtro dell'agente", function()
+    register_menu(MENU .. "/Apply only the agent's filter", function()
         local a = read_actions()
-        if not a then notice("Nessuna azione dell'agente trovata."); return end
+        if not a then notice("No agent actions found."); return end
         notice(apply_filter_action(a))
     end, MENU_TOOLS_UNSORTED)
 
-    register_menu(MENU .. "/Evidenzia i pacchetti segnati", function()
+    register_menu(MENU .. "/Highlight the marked packets", function()
         local a = read_actions()
-        if not a then notice("Nessuna azione dell'agente trovata."); return end
+        if not a then notice("No agent actions found."); return end
         notice(highlight_marks_action(a))
     end, MENU_TOOLS_UNSORTED)
 
-    register_menu(MENU .. "/Apri in Wireshark il file dell'agente", function()
+    register_menu(MENU .. "/Open the agent's file in Wireshark", function()
         local a = read_actions()
-        if not a or not a.open or a.open == "" then notice("L'agente non ha un file aperto."); return end
+        if not a or not a.open or a.open == "" then notice("The agent has no file open."); return end
         local ok, err = pcall(open_capture_file, a.open, "")
-        if not ok then notice("Non riesco ad aprire " .. a.open .. ": " .. tostring(err)) end
+        if not ok then notice("Cannot open " .. a.open .. ": " .. tostring(err)) end
     end, MENU_TOOLS_UNSORTED)
 
-    register_menu(MENU .. "/Informazioni", function()
-        local agent = agent_path() or "non trovato (esegui install.sh / install.ps1)"
+    register_menu(MENU .. "/About", function()
+        local agent = agent_path() or "not found (run install.sh / install.ps1)"
         notice(
-            MENU .. " — ponte per Wireshark " .. VERSION .. "\n\n" ..
-            "Agente: " .. agent .. "\n" ..
+            MENU .. " — bridge for Wireshark " .. VERSION .. "\n\n" ..
+            "Agent: " .. agent .. "\n" ..
             "Plugin: " .. PLUGIN_DIR .. "\n" ..
-            "Scambio: " .. temp_dir() .. "\n\n" ..
-            "Apri l'agente: esporta la cattura aperta (tutti i pacchetti, o solo quelli mostrati) e apre la finestra dell'agente.\n" ..
-            "Applica le azioni dell'agente: applica qui il filtro che l'agente ha scelto, evidenzia i pacchetti che ha segnato (regola di colore 10) e indica il pacchetto selezionato.\n\n" ..
-            "Clic destro su un pacchetto › " .. MENU .. ": apre l'agente su quel pacchetto.\n\n" ..
-            "Limite di Wireshark: la sua interfaccia Lua non può aggiungere un pannello alla finestra né applicare azioni da sola, per questo l'agente ha una finestra propria e le azioni si applicano da questo menu."
+            "Exchange folder: " .. temp_dir() .. "\n\n" ..
+            "Open the agent: exports the open capture (all the packets, or only the shown ones) and opens the agent's window.\n" ..
+            "Apply the agent's actions: applies here the filter the agent chose, highlights the packets it marked (colour rule 10) and points at the selected packet.\n\n" ..
+            "Right click on a packet › " .. MENU .. ": opens the agent on that packet.\n\n" ..
+            "A limit of Wireshark: its Lua interface cannot add a panel to the window nor apply actions by itself, which is why the agent has a window of its own and the actions are applied from this menu."
         )
     end, MENU_TOOLS_UNSORTED)
 
     pcall(function()
-        register_packet_menu(MENU .. "/Chiedi all'agente su questo pacchetto", function(frame_number)
+        register_packet_menu(MENU .. "/Ask the agent about this packet", function(frame_number)
             local n = tonumber(tostring(frame_number.value or frame_number))
             local ok, err = open_agent(n, false)
             if not ok then notice(tostring(err)) end
@@ -376,7 +376,7 @@ do
     local trace = os.getenv("WIRE_ORCHESTRATOR_TRACE")
     if trace and trace ~= "" then
         write_file(trace, string.format("wire_orchestrator.lua %s\nwireshark %s\ngui %s\nagent %s\nloaded %s\n",
-            VERSION, tostring(get_version and get_version() or "?"), tostring(gui_enabled()), tostring(agent_path() or "non trovato"), os.date("%Y-%m-%d %H:%M:%S")))
+            VERSION, tostring(get_version and get_version() or "?"), tostring(gui_enabled()), tostring(agent_path() or "not found"), os.date("%Y-%m-%d %H:%M:%S")))
     end
 end
 

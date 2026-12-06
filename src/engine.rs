@@ -59,10 +59,10 @@ impl ToolState {
     /// The word beside a tool row.
     pub fn word(self) -> &'static str {
         match self {
-            ToolState::Pending => "in attesa",
-            ToolState::Running => "in esecuzione",
-            ToolState::Done => "completato",
-            ToolState::Failed => "non riuscito",
+            ToolState::Pending => crate::t!("in attesa", "waiting"),
+            ToolState::Running => crate::t!("in esecuzione", "running"),
+            ToolState::Done => crate::t!("completato", "done"),
+            ToolState::Failed => crate::t!("non riuscito", "failed"),
         }
     }
 }
@@ -91,7 +91,7 @@ impl Tone {
 
 /// How long ago: «12 s fa», «3 min fa», «2 h fa».
 pub fn ago(secs: f64) -> String {
-    format!("{} fa", span(secs))
+    crate::tf!("{} fa", "{} ago", span(secs))
 }
 
 /// A duration: «12 s», «3 min», «1 h 5 min».

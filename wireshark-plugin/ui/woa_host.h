@@ -3,7 +3,7 @@
 // selected frame, the display filter) and carries out its actions (apply a filter, go to a
 // packet, mark, open a file, start or stop a capture, open a statistics window), always on the
 // GUI thread. The official plugin interface (epan/plugin_if.h) answers what it can; the rest
-// goes through the main window's named actions and slots (see docs/FATTIBILITA.md).
+// goes through the main window's named actions and slots (see docs/FEASIBILITY.md).
 #pragma once
 
 #include <QJsonObject>

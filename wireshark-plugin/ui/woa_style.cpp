@@ -7,6 +7,18 @@
 #include <QStringList>
 
 namespace Woa {
+static bool g_english = false;
+
+bool english()
+{
+    return g_english;
+}
+
+void setEnglish(bool on)
+{
+    g_english = on;
+}
+
 
 static QString g_sans;
 static QString g_mono;

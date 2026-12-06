@@ -61,6 +61,7 @@ static int proto_woa = -1;
 /* The panel library's entry points, resolved when it loads. */
 typedef int (*woa_ui_start_fn)(const char *plugin_dir, const char *version);
 typedef void (*woa_ui_menu_fn)(const char *what);
+typedef int (*woa_ui_english_fn)(void);
 
 static woa_ui_menu_fn ui_menu = NULL;
 
@@ -135,7 +136,7 @@ static void *load_ui(const char *dir)
     char *path = g_build_filename(dir, "wire_orchestrator_ui", "libwire_orchestrator_ui.dylib", NULL);
     void *h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (!h) {
-        ws_warning("Wire Orchestrator Agent: non riesco a caricare il pannello %s: %s", path, dlerror());
+        ws_warning("Wire Orchestrator Agent: cannot load the panel %s: %s", path, dlerror());
     }
     g_free(path);
     return h;
@@ -143,7 +144,7 @@ static void *load_ui(const char *dir)
     char *path = g_build_filename(dir, "wire_orchestrator_ui", "libwire_orchestrator_ui.so", NULL);
     void *h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (!h) {
-        ws_warning("Wire Orchestrator Agent: non riesco a caricare il pannello %s: %s", path, dlerror());
+        ws_warning("Wire Orchestrator Agent: cannot load the panel %s: %s", path, dlerror());
     }
     g_free(path);
     return h;
@@ -183,23 +184,29 @@ static void register_woa(void)
     if (!dir) {
         return;
     }
+    /* English unless the panel says the person reads Italian. */
+    bool en = true;
     void *lib = load_ui(dir);
     if (lib) {
         woa_ui_start_fn start = (woa_ui_start_fn)ui_symbol(lib, "woa_ui_start");
+        woa_ui_english_fn english = (woa_ui_english_fn)ui_symbol(lib, "woa_ui_english");
         ui_menu = (woa_ui_menu_fn)ui_symbol(lib, "woa_ui_menu");
         if (start) {
             start(dir, WOA_VERSION);
+        }
+        if (english) {
+            en = english() != 0;
         }
     }
     g_free(dir);
 
     ext_menu_t *menu = ext_menubar_register_menu(proto_woa, "Wire Orchestrator Agent", true);
-    ext_menubar_add_entry(menu, "Mostra o nascondi il pannello", "Il pannello dell'agente a destra dei pacchetti (⌘J)", menu_cb, (void *)"toggle");
-    ext_menubar_add_entry(menu, "Nuova chat", "Dimentica la conversazione", menu_cb, (void *)"new");
-    ext_menubar_add_entry(menu, "Cronologia comandi", "La conversazione sopra la riga di comando", menu_cb, (void *)"history");
+    ext_menubar_add_entry(menu, en ? "Show or hide the panel" : "Mostra o nascondi il pannello", en ? "The agent's panel to the right of the packets (⌘J)" : "Il pannello dell'agente a destra dei pacchetti (⌘J)", menu_cb, (void *)"toggle");
+    ext_menubar_add_entry(menu, en ? "New chat" : "Nuova chat", en ? "Forgets the conversation" : "Dimentica la conversazione", menu_cb, (void *)"new");
+    ext_menubar_add_entry(menu, en ? "Command history" : "Cronologia comandi", en ? "The conversation above the command line" : "La conversazione sopra la riga di comando", menu_cb, (void *)"history");
     ext_menubar_add_separator(menu);
-    ext_menubar_add_entry(menu, "Impostazioni IA…", "Agenti, permessi, Wireshark", menu_cb, (void *)"settings");
-    ext_menubar_add_entry(menu, "Informazioni", "Versione e dove sono i file", menu_cb, (void *)"about");
+    ext_menubar_add_entry(menu, en ? "AI settings…" : "Impostazioni IA…", en ? "Agents, permissions, Wireshark" : "Agenti, permessi, Wireshark", menu_cb, (void *)"settings");
+    ext_menubar_add_entry(menu, en ? "About" : "Informazioni", en ? "Version and where the files are" : "Versione e dove sono i file", menu_cb, (void *)"about");
 }
 
 #ifdef WOA_UI_PLUGIN

@@ -22,6 +22,7 @@
 #include <QPushButton>
 #include <QShortcut>
 #include <QStatusBar>
+#include <QLocale>
 #include <QTimer>
 
 #ifndef WOA_VERSION
@@ -39,6 +40,8 @@ public:
         core_ = new WoaCore(&WoaHost::callback, host_);
         // Where the plugin lives: the helper program an installed agent starts is beside the panel.
         core_->command(QJsonObject{{"cmd", "plugin_dir"}, {"path", pluginDir_}});
+        // The language Wireshark runs in decides the panel's, unless the person chose one.
+        Woa::setEnglish(core_->command(QJsonObject{{"cmd", "locale"}, {"name", QLocale().name()}}).value("lang").toString() != "it");
         send_ = [this](const QJsonObject &cmd) { return core_->command(cmd); };
         // The main window comes later than the plugins: wait for it.
         wait_ = new QTimer(this);
@@ -78,7 +81,7 @@ private:
         }
         wait_->stop();
         Woa::installFonts();
-        dock_ = new QDockWidget("Assistente", mw);
+        dock_ = new QDockWidget(WT("Assistente", "Assistant"), mw);
         dock_->setObjectName("woaDock");
         dock_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
         dock_->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetFloatable);
@@ -147,6 +150,7 @@ private:
             return;
         }
         state_ = state;
+        Woa::setEnglish(state.value("lang").toString() != "it");
         bool open = state.value("open").toBool();
         // isHidden, not isVisible: with the window minimised nothing is visible, and the
         // panel must not be toggled for that.
@@ -166,10 +170,10 @@ private:
             send_(QJsonObject{{"cmd", "focus_done"}});
         }
         if (state.value("confirm_new").toBool() && !confirm_) {
-            confirm_ = new QMessageBox(QMessageBox::Question, "Nuova chat", "Iniziare una nuova chat? La conversazione attuale viene dimenticata (il registro dell'agente resta).", QMessageBox::NoButton, mw);
+            confirm_ = new QMessageBox(QMessageBox::Question, WT("Nuova chat", "New chat"), WT("Iniziare una nuova chat? La conversazione attuale viene dimenticata (il registro dell'agente resta).", "Start a new chat? The current conversation is forgotten (the agent's log stays)."), QMessageBox::NoButton, mw);
             confirm_->setStyleSheet(Woa::panelStyle());
-            QPushButton *yes = confirm_->addButton("Nuova chat", QMessageBox::AcceptRole);
-            confirm_->addButton("Annulla", QMessageBox::RejectRole);
+            QPushButton *yes = confirm_->addButton(WT("Nuova chat", "New chat"), QMessageBox::AcceptRole);
+            confirm_->addButton(WT("Annulla", "Cancel"), QMessageBox::RejectRole);
             connect(confirm_, &QMessageBox::finished, this, [this, yes] {
                 if (confirm_ && confirm_->clickedButton() == yes) {
                     send_(QJsonObject{{"cmd", "new"}, {"confirmed", true}});
@@ -204,7 +208,7 @@ private:
     {
         QMainWindow *mw = host_->mainWindow();
         if (which == "open") {
-            QString p = QFileDialog::getOpenFileName(mw, "Apri un file di cattura", QString(), "Catture (*.pcap *.pcapng *.cap *.pcap.gz *.pcapng.gz);;Tutti i file (*)");
+            QString p = QFileDialog::getOpenFileName(mw, WT("Apri un file di cattura", "Open a capture file"), QString(), "Catture (*.pcap *.pcapng *.cap *.pcap.gz *.pcapng.gz);;Tutti i file (*)");
             if (!p.isEmpty()) {
                 // Wireshark opens it; the core follows the window.
                 QJsonObject r = host_->handle(QJsonObject{{"action", "open_file"}, {"path", p}});
@@ -216,7 +220,7 @@ private:
             // Wireshark's own «Salva con nome»; the core's writer as a fallback.
             QJsonObject r = host_->handle(QJsonObject{{"action", "stats"}, {"what", "save_as"}});
             if (!r.value("ok").toBool()) {
-                QString p = QFileDialog::getSaveFileName(mw, "Salva i pacchetti mostrati", QString(), "pcapng (*.pcapng)");
+                QString p = QFileDialog::getSaveFileName(mw, WT("Salva i pacchetti mostrati", "Save the shown packets"), QString(), "pcapng (*.pcapng)");
                 if (!p.isEmpty()) {
                     send_(QJsonObject{{"cmd", "save_file"}, {"path", p}, {"only_displayed", true}});
                 }
@@ -246,23 +250,23 @@ private:
     {
         QJsonObject paths = state_.value("paths").toObject();
         QJsonObject tsh = state_.value("prefs").toObject().value("tshark").toObject();
-        QString text = QString("<b>Wire Orchestrator Agent</b> %1<br>Un agente orchestratore per l'analisi di rete, dentro Wireshark.<br><br>"
-                               "Plugin: %2<br>Impostazioni e registro: %3<br>Motore: %4")
+        QString text = QString(WT("<b>Wire Orchestrator Agent</b> %1<br>Un agente orchestratore per l'analisi di rete, dentro Wireshark.<br><br>", "<b>Wire Orchestrator Agent</b> %1<br>An orchestrator agent for network analysis, inside Wireshark.<br><br>")
+                               + WT("Plugin: %2<br>Impostazioni e registro: %3<br>Motore: %4", "Plugin: %2<br>Settings and log: %3<br>Engine: %4"))
                            .arg(version_.toHtmlEscaped(), pluginDir_.toHtmlEscaped(), paths.value("support").toString().toHtmlEscaped(),
-                                tsh.value("ok").toBool() ? tsh.value("version").toString().toHtmlEscaped() : "tshark non trovato (Preferenze › Wireshark)");
+                                tsh.value("ok").toBool() ? tsh.value("version").toString().toHtmlEscaped() : WT("tshark non trovato (Preferenze › Wireshark)", "tshark not found (Preferences › Wireshark)"));
         const QJsonArray missing = host_->handle(QJsonObject{{"action", "caps"}}).value("missing").toArray();
         if (!missing.isEmpty()) {
             QStringList names;
             for (const QJsonValue &m : missing) {
                 names << m.toString().toHtmlEscaped();
             }
-            text += QString("<br><br>Questa versione di Wireshark non ha alcune funzioni che il plugin usa: %1. Il resto funziona.").arg(names.join(", "));
+            text += QString(WT("<br><br>Questa versione di Wireshark non ha alcune funzioni che il plugin usa: %1. Il resto funziona.", "<br><br>This version of Wireshark lacks some functions the plugin uses: %1. The rest works.")).arg(names.join(", "));
         }
         auto *box = new QMessageBox(QMessageBox::Information, "Wire Orchestrator Agent", text, QMessageBox::NoButton, host_->mainWindow());
         box->setStyleSheet(Woa::panelStyle());
         box->setTextFormat(Qt::RichText);
-        box->addButton("Chiudi", QMessageBox::AcceptRole);
-        QPushButton *folder = box->addButton("Apri la cartella delle impostazioni", QMessageBox::ActionRole);
+        box->addButton(WT("Chiudi", "Close"), QMessageBox::AcceptRole);
+        QPushButton *folder = box->addButton(WT("Apri la cartella delle impostazioni", "Open the settings folder"), QMessageBox::ActionRole);
         connect(box, &QMessageBox::finished, this, [this, box, folder] {
             if (box->clickedButton() == folder) {
                 send_(QJsonObject{{"cmd", "reveal_support"}});
@@ -304,6 +308,12 @@ Q_DECL_EXPORT int woa_ui_start(const char *plugin_dir, const char *version)
     }
     g_controller = new WoaController(QString::fromUtf8(plugin_dir ? plugin_dir : ""), QString::fromUtf8(version ? version : WOA_VERSION));
     return 1;
+}
+
+/// 1 when the panel speaks English, 0 for Italian: the plugin names its menu entries with it.
+Q_DECL_EXPORT int woa_ui_english(void)
+{
+    return Woa::english() ? 1 : 0;
 }
 
 /// One of the plugin's menu entries: toggle, new, history, settings, about.

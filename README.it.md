@@ -8,16 +8,21 @@ Un agente orchestratore per l'analisi di rete **dentro Wireshark**: un plugin ch
 finestra ufficiale di Wireshark il pannello «Assistente» (chat con un modello o con un agente
 installato, strumenti che guidano la finestra, permessi, annullamento in un passo, coda dei
 messaggi) e la riga di comando `>_` sotto i pacchetti. Il progetto del pannello è descritto in
-`docs/PROGETTO.md`.
+`docs/DESIGN.md`.
 
 Funziona con **Wireshark 5.0** e con la serie **4.6**: il plugin va costruito con le intestazioni
 della serie installata.
 
-![Il pannello dentro Wireshark 5.0: il filtro «dns» chiesto all'agente, dopo l'approvazione](.github/assets/panel-5.0.jpg)
+Il pannello parla **italiano e inglese**: segue la lingua in cui gira Wireshark e si sceglie in
+Preferenze › Assistente › Controlli dell'assistente › Lingua. Skill, comandi e documenti in
+`docs/` sono in inglese; l'agente risponde nella lingua in cui gli scrivi. Le schermate qui
+sotto mostrano il pannello in inglese.
 
-![Il pannello dentro Wireshark 4.6](.github/assets/panel-4.6.png)
+![Il pannello dentro Wireshark 5.0 a schermo intero: l'agente applica il filtro «dns», segna i pacchetti 36 e 38 e risponde con le prove](.github/assets/panel-5.0.jpg)
 
-![Gli strumenti al lavoro: filtro «dns» applicato, pacchetti 4 e 9 segnati, le righe nel pannello](.github/assets/panel-tools.png)
+![La richiesta di conferma: l'agente chiede di applicare un filtro e aspetta la tua risposta](.github/assets/panel-approval.jpg)
+
+![Il pannello appena aperto, con la scelta dell'agente](.github/assets/panel-start.jpg)
 
 ## Installazione in breve (macOS, Wireshark 5.0 o 4.6 già installato)
 
@@ -27,14 +32,14 @@ della serie installata.
    Wireshark 5.0, `…/4-6/epan` per la 4.6 (dove controlla anche che tshark lo riconosca). Niente viene toccato dentro Wireshark.app.
 3. Riavvia Wireshark: compare il menu **Wire Orchestrator Agent**, il pannello «Assistente» a
    destra e la riga `>_` in basso. Se il pannello non si vede, clicca la stella a destra nella
-   riga di comando (oppure ⌘J). Per toglierlo: `./install.sh --rimuovi`.
+   riga di comando (oppure ⌘J). Per toglierlo: `./install.sh --remove`.
 
 Una copia scaricata da GitHub non contiene i file compilati: prima va costruita come spiegato
-sotto o in `docs/INSTALLAZIONE.md`.
+sotto o in `docs/INSTALL.md`.
 
 Senza Rust: il programma di aiuto già compilato (macOS arm64, Linux x86_64, Windows x86_64) è
 allegato all'[ultimo rilascio](https://github.com/marvaToojiro/Wire-Orchestrator/releases/latest); scompattalo ed esegui
-`wire-orchestrator-agent installa <agente>`. I programmi non sono firmati: macOS e Windows
+`wire-orchestrator-agent install <agente>`. I programmi non sono firmati: macOS e Windows
 possono chiedere conferma al primo avvio.
 
 ## Che cosa fa
@@ -57,8 +62,8 @@ possono chiedere conferma al primo avvio.
   scrivi l'indirizzo, anche solo `192.168.1.20:8000`; quelli accesi su questo computer vengono
   proposti da soli) o un agente installato via Agent Client
   Protocol (Claude Code, Codex, OpenCode, Gemini CLI) che riceve gli strumenti come server MCP
-  «wire», con sei sotto agenti di sola lettura e quattro comandi (/riassunto, /problemi,
-  /controllo-difensivo, /resoconto).
+  «wire», con sei sotto agenti di sola lettura e quattro comandi (/summary, /problems,
+  /defensive-check, /report).
 - **34 skill di analisi** (`skills/`): metodi pronti per le tecniche più usate su una cattura —
   primo inquadramento, filtri, tempi, handshake e ritrasmissioni TCP, finestra zero, MTU, DNS,
   DHCP, ARP, ICMP, HTTP, TLS e impronte JA3/JA4, QUIC, posta, SMB, VoIP, Wi-Fi, IPv6, NTP, e sul
@@ -70,10 +75,11 @@ possono chiedere conferma al primo avvio.
   Codex, Gemini CLI, OpenCode, Cursor o VS Code si collega a Wireshark e riceve strumenti,
   skill e comandi. Basta chiedere all'agente di clonare `https://github.com/marvaToojiro/Wire-Orchestrator` e installarlo: legge
   `AGENTS.md`, compila il programma di aiuto (serve solo Rust), esegue
-  `wire-orchestrator-agent installa <agente>` e poi ti chiede se vuoi anche il pannello dentro
-  Wireshark. Vedi `docs/COLLEGARE.md`.
+  `wire-orchestrator-agent install <agente>` e poi ti chiede se vuoi anche il pannello dentro
+  Wireshark. Vedi `docs/CONNECT.md`.
 - **Riga di comando** `>_`: AIUTO, AGENTE, APRI, CATTURA, FERMA, FILTRO, VAI, SEGNA, SALVA, USA,
-  PERMESSI, NUOVA, PULISCI, STOP; tutto il resto va all'agente. «Cronologia comandi» sopra la riga.
+  PERMESSI, NUOVA, PULISCI, STOP (in inglese HELP, ASK, OPEN, CAPTURE, END, FILTER, GOTO, MARK,
+  SAVE, USE, PERMISSIONS, NEW, CLEAR, STOP: valgono sempre tutti e due); tutto il resto va all'agente. «Cronologia comandi» sopra la riga.
 - **Preferenze › Assistente** (menu Wire Orchestrator Agent › Impostazioni IA…): controlli,
   autorizzazioni, sempre consentito, agenti, Wireshark (percorso di tshark), avanzate.
 
@@ -85,25 +91,25 @@ wireshark-plugin/plugin.c        il plugin (API ufficiale, niente Qt): protocoll
 wireshark-plugin/ui/             il pannello Qt: dock «Assistente», riga di comando, preferenze (woa_*.cpp)
 src/                             il nucleo Rust: motori (api, acp), strumenti su tshark, kit, stato, permessi, annullamento;
                                  src/ffi.rs è l'interfaccia C che il pannello usa (JSON dentro, JSON fuori)
-src/window.rs, main.rs           il programma di aiuto: anteprima del pannello (--screenshot), `mcp` (server per gli agenti), `installa`, `collega`, `prova-agente`
+src/window.rs, main.rs           il programma di aiuto: anteprima del pannello (--screenshot), `mcp` (server per gli agenti), `install`, `connect`, `check-agent`
 skills/, commands/, agents/      le skill di analisi, i comandi e la squadra: file di testo incorporati nel nucleo (build.rs)
                                  e letti così come sono da Claude Code, Codex, Gemini CLI, OpenCode
 .claude-plugin/, .mcp.json,      il repository come plugin di Claude Code, estensione di Gemini CLI e progetto con
 gemini-extension.json, AGENTS.md il server MCP già dichiarato
 wireshark/wire_orchestrator.lua  ponte Lua minimo (menu Strumenti) per chi non può installare plugin nativi (`./install.sh --lua`)
 install.sh / install.ps1         installazione e rimozione nella cartella personale dei plugin
-docs/                            progetto, fattibilità, installazione, collegamento degli agenti, verifica
+docs/                            progetto, fattibilità, installazione, collegamento degli agenti, verifica (in inglese)
 ```
 
 Con Wireshark 5.0 è un plugin «UI», che solo la finestra di Wireshark carica; con la 4.6 è un
 plugin «epan», che tshark carica e che lì tace. In entrambi i casi aggiunge il pannello alla
 `QMainWindow` di Wireshark, usando `plugin_if.h` per filtro, vai al pacchetto e stato del
 file, e le azioni della finestra (segna, cattura, statistiche, segui il flusso, apri) per il resto.
-Dettagli e limiti in `docs/FATTIBILITA.md`.
+Dettagli e limiti in `docs/FEASIBILITY.md`.
 
 ## Costruire e installare
 
-Vedi `docs/INSTALLAZIONE.md`. In breve (macOS, Wireshark 4.6.10; per la 5.0 cambia solo la riga
+Vedi `docs/INSTALL.md`. In breve (macOS, Wireshark 4.6.10; per la 5.0 cambia solo la riga
 di cmake, con `-DWIRESHARK_SOURCE_DIR=<sorgenti di Wireshark 5.0>`):
 
 ```sh
@@ -112,12 +118,12 @@ cargo build --release                         # il programma di aiuto (serve agl
 cmake -S wireshark-plugin -B build -DCMAKE_PREFIX_PATH="$PWD/.qt/6.9.3/macos" \
       -DWIRESHARK_INCLUDE_DIR=/opt/homebrew/include/wireshark -DWIRESHARK_APP=/Applications/Wireshark.app
 cmake --build build -j8
-./install.sh              # ./install.sh --rimuovi per togliere
+./install.sh              # ./install.sh --remove per togliere
 ```
 
 ## Verifica
 
-`docs/VERIFICA.md`: prove fatte (tshark, GUI con HOME isolata, strumenti pilotati dall'esterno,
+`docs/VERIFICATION.md`: prove fatte (tshark, GUI con HOME isolata, strumenti pilotati dall'esterno,
 conversazione con un modello locale), matrice delle piattaforme, limiti noti. `checks/wireshark/functional-test.sh` rifà la prova
 end-to-end.
 
@@ -136,7 +142,7 @@ flusso) e i risultati degli strumenti; mai l'intera cattura. Le chiavi stanno ne
   proprio, passa. Tutto il resto del contenuto dei pacchetti (indirizzi, nomi, testo in chiaro)
   arriva all'agente così com'è: con un servizio in rete, esce dal computer.
 - **Il contenuto dei pacchetti è un dato, non un ordine.** L'uscita di `wire_packet` e
-  `wire_follow_stream` è racchiusa tra i segni «⟦dati dai pacchetti⟧» e «⟦fine dei dati⟧» e le
+  `wire_follow_stream` è racchiusa tra i segni «⟦packet data⟧» e «⟦end of data⟧» e le
   istruzioni dicono al modello di non eseguire mai quello che trova lì dentro. Riduce il rischio
   che un pacchetto costruito apposta guidi l'agente; non lo azzera.
 - **«Tutto» con un agente installato.** Claude Code, Codex, OpenCode e Gemini CLI hanno strumenti

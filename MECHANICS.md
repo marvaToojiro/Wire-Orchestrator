@@ -1,66 +1,67 @@
-# Meccaniche di Wire Orchestrator Agent
+# Mechanics of Wire Orchestrator Agent
 
-Valori che governano il comportamento e l'aspetto, con il punto del codice che li fissa;
-«Wireshark» = intestazioni e prove su Wireshark 5.0.0 e 4.6.10.
+Values that govern behaviour and look, with the place in the code that sets them;
+«Wireshark» = headers and tests on Wireshark 5.0.0 and 4.6.10.
 
-## Pannello
+## Panel
 
-| Meccanica | Valore | Fonte |
+| Mechanic | Value | Source |
 |---|---|---|
-| Larghezza iniziale del dock | 360 px (min 330, max 560 nell'anteprima) | `src/dock.rs`, `src/state.rs` |
-| Scorciatoia mostra/nascondi | ⌘J (Ctrl+J) | `src/dock.rs`, `src/state.rs` |
-| Nuova chat | ⌘⇧L, con conferma se la conversazione non è vuota | `src/dock.rs`, `src/state.rs` |
-| Aggiornamento del pannello | ogni 250 ms (poll del nucleo); ridisegno del transcript solo quando cambia la sua impronta | scelta: pari al repaint dell'anteprima egui |
-| Permessi | `ask` (Chiedi) / `wire` (Modifiche) / `all` (Tutto); predefinito Chiedi | `src/dock.rs`, `src/state.rs` |
-| Strumenti che chiedono con «Modifiche» | solo quelli non-`wire_*` (comandi dell'agente installato) | `src/dock.rs`, `src/state.rs` |
-| Annullamento | una fotografia per messaggio (file/cattura, filtro, segni e commenti, selezione), un passo | `src/dock.rs`, `src/state.rs` |
-| Coda | Invio → in coda; ⌘Invio → arresta e invia subito | `src/dock.rs`, `src/state.rs` |
-| Passi per turno | 0 = predefinito del motore (`api::DEFAULT_STEPS`); 1..200 | `src/dock.rs`, `src/state.rs` |
-| Ragionamento | ripiegato per impostazione predefinita | `src/dock.rs`, `src/state.rs` |
+| Initial width of the dock | 360 px (min 330, max 560 in the preview) | `src/dock.rs`, `src/state.rs` |
+| Show/hide shortcut | ⌘J (Ctrl+J) | `src/dock.rs`, `src/state.rs` |
+| New chat | ⌘⇧L, with a confirmation if the conversation is not empty | `src/dock.rs`, `src/state.rs` |
+| Panel refresh | every 250 ms (poll of the core); the transcript is redrawn only when its fingerprint changes | choice: equal to the repaint of the egui preview |
+| Language | `language` preference: `it`, `en` or empty (the language Wireshark or the system runs in; English when it is neither) | `src/lang.rs`, `src/state.rs` |
+| Permissions | `ask` (Ask) / `wire` (Changes) / `all` (All); default Ask | `src/dock.rs`, `src/state.rs` |
+| Tools that ask with «Changes» | only the non-`wire_*` ones (commands of the installed agent) | `src/dock.rs`, `src/state.rs` |
+| Undo | one snapshot per message (file/capture, filter, marks and comments, selection), one step | `src/dock.rs`, `src/state.rs` |
+| Queue | Enter → queued; ⌘Enter → stops and sends now | `src/dock.rs`, `src/state.rs` |
+| Steps per turn | 0 = the engine's default (`api::DEFAULT_STEPS`); 1..200 | `src/dock.rs`, `src/state.rs` |
+| Reasoning | collapsed by default | `src/dock.rs`, `src/state.rs` |
 
-## Strumenti (nucleo su tshark)
+## Tools (core on tshark)
 
-| Meccanica | Valore | Fonte |
+| Mechanic | Value | Source |
 |---|---|---|
-| Strumenti | 21 `wire_*` + `squadra` + `piano` | `src/tools.rs`, `src/kit.rs` |
-| Sotto agenti | 6 di sola lettura, con i 13 strumenti di lettura | `src/tools.rs`, `src/kit.rs` |
-| Skill | 34, file `skills/<nome>/SKILL.md` incorporati alla compilazione; nelle istruzioni solo l'elenco, il testo con `wire_skill` | `build.rs`, `src/kit.rs` |
-| `wire_fields` | da 1 a 8 campi, predefinito 100 righe, massimo 1000; `group` conta le combinazioni | `src/tools.rs` |
-| `wire_stats` | 22 statistiche di tshark, elenco chiuso | `src/tools.rs` (`STATS`) |
-| Filtri di `wire_packets`, `wire_fields`, `wire_io` | tshark in due passate (`-2`), come la finestra di Wireshark | `src/tshark.rs` |
-| Server MCP | strumenti, skill come risorse `wire://skill/<nome>`, comandi come prompt; da solo se Wireshark è chiuso | `src/bridge.rs` |
-| `wire_packets` | predefinito 60 righe, massimo 500 | `src/tools.rs`, `src/kit.rs` |
-| `wire_follow_stream` | massimo 16 000 byte predefinito | `src/tools.rs`, `src/kit.rs` |
-| `wire_wait` | al massimo 60 s | `src/tools.rs`, `src/kit.rs` |
-| Campi letti da tshark | `-T fields` con separatori `\u{1f}`/`\u{1e}`; albero con `-T pdml`; byte con `-T json -x` | Wireshark: `tshark -G`/man |
-| Oscuramento | Authorization, Cookie, Set-Cookie, righe PASS/AUTH/LOGIN, chiavi password/passwd/pwd/secret/token/api_key (anche dentro un nome) in form, JSON e indirizzi | scelta di sicurezza (`src/redact.rs`) |
-| Delimitazione dei dati | uscita di `wire_packet` e `wire_follow_stream` tra «⟦dati dai pacchetti⟧» e «⟦fine dei dati⟧» | scelta di sicurezza (`src/tools.rs`) |
-| Tempo massimo di tshark, dumpcap, editcap | 180 s (`WIRE_TSHARK_TIMEOUT_S`), uscita fino a 512 MB | `src/tshark.rs` |
-| Porta locale | 127.0.0.1, segreto di sessione in `window.port` (0600); approvazione dal pannello entro 100 s | `src/bridge.rs`, `src/state.rs` |
+| Tools | 21 `wire_*` + `team` + `plan` | `src/tools.rs`, `src/kit.rs` |
+| Sub agents | 6 read-only, with the 13 reading tools | `src/tools.rs`, `src/kit.rs` |
+| Skills | 34, files `skills/<name>/SKILL.md` embedded at build time; in the instructions only the list, the text with `wire_skill` | `build.rs`, `src/kit.rs` |
+| `wire_fields` | from 1 to 8 fields, default 100 rows, maximum 1000; `group` counts the combinations | `src/tools.rs` |
+| `wire_stats` | 22 tshark statistics, closed list | `src/tools.rs` (`STATS`) |
+| Filters of `wire_packets`, `wire_fields`, `wire_io` | tshark in two passes (`-2`), like Wireshark's window | `src/tshark.rs` |
+| MCP server | tools, skills as resources `wire://skill/<name>`, commands as prompts; on its own if Wireshark is closed | `src/bridge.rs` |
+| `wire_packets` | default 60 rows, maximum 500 | `src/tools.rs`, `src/kit.rs` |
+| `wire_follow_stream` | maximum 16 000 bytes by default | `src/tools.rs`, `src/kit.rs` |
+| `wire_wait` | at most 60 s | `src/tools.rs`, `src/kit.rs` |
+| Fields read from tshark | `-T fields` with separators `\u{1f}`/`\u{1e}`; tree with `-T pdml`; bytes with `-T json -x` | Wireshark: `tshark -G`/man |
+| Hiding of secrets | Authorization, Cookie, Set-Cookie, PASS/AUTH/LOGIN lines, keys password/passwd/pwd/secret/token/api_key (also inside a name) in forms, JSON and addresses; shown as «[hidden]» | security choice (`src/redact.rs`) |
+| Data fencing | output of `wire_packet` and `wire_follow_stream` between «⟦packet data⟧» and «⟦end of data⟧» | security choice (`src/tools.rs`) |
+| Maximum time of tshark, dumpcap, editcap | 180 s (`WIRE_TSHARK_TIMEOUT_S`), output up to 512 MB | `src/tshark.rs` |
+| Local port | 127.0.0.1, session secret in `window.port` (0600); approval from the panel within 100 s | `src/bridge.rs`, `src/state.rs` |
 
 ## Wireshark (plugin)
 
-| Meccanica | Valore | Fonte |
+| Mechanic | Value | Source |
 |---|---|---|
-| Serie di Wireshark | 5.0 (plugin «UI», `uiqt_register_plugin`, cartella `5-0/ui`) e 4.6 (plugin «epan», cartella `4-6/epan`); `plugin_want_major/minor` dalle intestazioni | Wireshark `ws_version.h`, `tshark -G folders` |
-| Tipo di plugin | dissettore (`WS_PLUGIN_DESC_DISSECTOR`), protocollo `wire_orchestrator` | Wireshark `wsutil/plugins.h`, verificato con `tshark -G plugins` |
-| Riconoscimento della GUI | `dlsym(RTLD_DEFAULT, "_ZN12QApplication4execEv")` (macOS/Linux), `GetModuleHandle("Qt6Widgets.dll")` (Windows) | scelta; verificato: tshark tace, la GUI carica il pannello |
-| Qt del pannello | 6.9.3, quello dentro Wireshark.app (`@executable_path/../Frameworks`) | Wireshark `otool -L Wireshark` |
-| Stato della finestra | `plugin_if_get_ws_info` (file, conteggio, frame), `plugin_if_get_capture_file` (filtro, segnati, mostrati) | Wireshark `epan/plugin_if.h`, `cfile.h` |
-| Filtro / vai a | `plugin_if_apply_filter(filter, true)`, `plugin_if_goto_frame(n)` | Wireshark `plugin_if.h` |
-| Segna / cattura / statistiche / flussi / salva | azioni `actionEditMarkSelected`, `actionCaptureStart/Stop`, `actionStatisticsConversations/Endpoints/ProtocolHierarchy/IOGraph/ResolvedAddresses`, `actionAnalyzeExpertInfo`, `actionAnalyzeFollowTCPStream/UDPStream`, `actionFileSaveAs`; apertura con lo slot `openCaptureFile` | Wireshark: nomi nella `QMainWindow` di 4.6.10 (non API stabile, vedi FATTIBILITA) |
-| Porta del nucleo | TCP su 127.0.0.1, porta libera, scritta in `window.port` nella cartella delle impostazioni | `src/bridge.rs` |
+| Wireshark series | 5.0 («UI» plugin, `uiqt_register_plugin`, folder `5-0/ui`) and 4.6 («epan» plugin, folder `4-6/epan`); `plugin_want_major/minor` from the headers | Wireshark `ws_version.h`, `tshark -G folders` |
+| Plugin type | dissector (`WS_PLUGIN_DESC_DISSECTOR`), protocol `wire_orchestrator` | Wireshark `wsutil/plugins.h`, verified with `tshark -G plugins` |
+| Recognising the GUI | `dlsym(RTLD_DEFAULT, "_ZN12QApplication4execEv")` (macOS/Linux), `GetModuleHandle("Qt6Widgets.dll")` (Windows) | choice; verified: tshark stays silent, the GUI loads the panel |
+| The panel's Qt | 6.9.3, the one inside Wireshark.app (`@executable_path/../Frameworks`) | Wireshark `otool -L Wireshark` |
+| Window state | `plugin_if_get_ws_info` (file, count, frame), `plugin_if_get_capture_file` (filter, marked, shown) | Wireshark `epan/plugin_if.h`, `cfile.h` |
+| Filter / go to | `plugin_if_apply_filter(filter, true)`, `plugin_if_goto_frame(n)` | Wireshark `plugin_if.h` |
+| Mark / capture / statistics / streams / save | actions `actionEditMarkSelected`, `actionCaptureStart/Stop`, `actionStatisticsConversations/Endpoints/ProtocolHierarchy/IOGraph/ResolvedAddresses`, `actionAnalyzeExpertInfo`, `actionAnalyzeFollowTCPStream/UDPStream`, `actionFileSaveAs`; opening with the slot `openCaptureFile` | Wireshark: names in the `QMainWindow` of 4.6.10 (not a stable API, see FEASIBILITY) |
+| The core's port | TCP on 127.0.0.1, free port, written in `window.port` in the settings folder | `src/bridge.rs` |
 
-## Stile (tavolozza e caratteri del pannello)
+## Style (the panel's palette and type)
 
-| Meccanica | Valore | Fonte |
+| Mechanic | Value | Source |
 |---|---|---|
-| Sfondo pannello / scheda / campo | #1e2128 / #272b34 / #1c1f26 | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
-| Bordo / righello | #3f4552 / #353b47 | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
-| Testo / attenuato / tenue | #dee2e8 / #b4bbc8 / #949ba8 | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
-| Accento / accento morbido / testo selezionato | #3a88ee / #2a466e / #9cc7f5 | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
-| Riuscito / errore / avviso | #8fdb9a (#2c4a33) / #f06460 (#6e3236) / #ecaa46 | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
-| Carattere | IBM Plex Sans 400/500/600; Plex Mono per codice; messaggi 13 pt, etichette 12,5 pt, didascalie 11,5 pt, piccole 11 pt | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
-| Riga di comando | tela #22282f, barra #363f4d bordo #555f70 alta 26 px, larghezza 60 % (360..760), prompt `>_` mono 12,5 pt, suggerimento #878d96 | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
-| Pulsante invia | cerchio Ø30 px accento, freccia; «stop» quadrato 9 px | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
-| Segno di stato strumenti | Ø15 px: cerchio vuoto, arco che gira (40 ms), spunta verde, × rossa | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
+| Panel / card / field background | #1e2128 / #272b34 / #1c1f26 | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
+| Border / rule | #3f4552 / #353b47 | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
+| Text / dim / faint | #dee2e8 / #b4bbc8 / #949ba8 | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
+| Accent / soft accent / selected text | #3a88ee / #2a466e / #9cc7f5 | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
+| Success / error / warning | #8fdb9a (#2c4a33) / #f06460 (#6e3236) / #ecaa46 | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
+| Type | IBM Plex Sans 400/500/600; Plex Mono for code; messages 13 pt, labels 12.5 pt, captions 11.5 pt, small 11 pt | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
+| Command line | canvas #22282f, bar #363f4d border #555f70 26 px high, width 60 % (360..760), prompt `>_` mono 12.5 pt, hint #878d96 | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
+| Send button | circle Ø30 px accent, arrow; «stop» square 9 px | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |
+| Tool status mark | Ø15 px: empty circle, spinning arc (40 ms), green tick, red × | `src/style.rs`, `wireshark-plugin/ui/woa_style.cpp` |

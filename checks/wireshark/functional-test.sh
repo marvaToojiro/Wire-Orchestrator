@@ -46,7 +46,7 @@ call() { printf '{"jsonrpc":"2.0","id":%s,"method":"tools/call","params":{"name"
 done
 sleep 2
 # (No whole-screen picture here: it would show whatever else is on the desktop. The window-only
-# picture is taken with a window-only capture, see docs/VERIFICA.md.)
+# picture is taken with a window-only capture, see docs/VERIFICATION.md.)
 echo "--- mcp stderr:"; cat "$WIRE_AGENT_HOME/mcp-stderr.log"
 echo "--- wireshark stderr:"; grep -v "ApplePersistence\|translations\|font family" "$H/wireshark-stderr.log"
 kill $WS 2>/dev/null

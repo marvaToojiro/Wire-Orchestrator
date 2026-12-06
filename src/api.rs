@@ -6,8 +6,8 @@
 //! - The tools are called directly in the window (`tools::call`), so what the agent does shows
 //!   at once.
 //! - The team works inside the app too: the orchestrator hands a part of the analysis to a sub
-//!   agent with the `squadra` tool; each sub agent runs its own loop with its role and the
-//!   read-only tools, and gives back its findings. Several `squadra` calls in one answer run in
+//!   agent with the `team` tool; each sub agent runs its own loop with its role and the
+//!   read-only tools, and gives back its findings. Several `team` calls in one answer run in
 //!   parallel. The plan is the `piano` tool.
 //! - Keys stay in the Keychain (or the private key file), never in the preferences; an
 //!   environment variable (ANTHROPIC_API_KEY, OPENAI_API_KEY…) also works.
@@ -65,9 +65,9 @@ pub const PRESETS: &[Preset] = &[
     Preset { name: "Mistral AI", protocol: "openai", url: "https://api.mistral.ai/v1", model: "", needs_key: true, env: "MISTRAL_API_KEY" },
     Preset { name: "Google Gemini", protocol: "openai", url: "https://generativelanguage.googleapis.com/v1beta/openai", model: "", needs_key: true, env: "GEMINI_API_KEY" },
     Preset { name: "DeepSeek", protocol: "openai", url: "https://api.deepseek.com", model: "deepseek-chat", needs_key: true, env: "DEEPSEEK_API_KEY" },
-    Preset { name: "LM Studio (su questo computer)", protocol: "openai", url: "http://localhost:1234/v1", model: "", needs_key: false, env: "" },
-    Preset { name: "Ollama (su questo computer)", protocol: "openai", url: "http://localhost:11434/v1", model: "", needs_key: false, env: "" },
-    Preset { name: "Server personale o altro servizio (compatibile OpenAI)", protocol: "openai", url: "", model: "", needs_key: false, env: "" },
+    Preset { name: "LM Studio (on this computer)", protocol: "openai", url: "http://localhost:1234/v1", model: "", needs_key: false, env: "" },
+    Preset { name: "Ollama (on this computer)", protocol: "openai", url: "http://localhost:11434/v1", model: "", needs_key: false, env: "" },
+    Preset { name: "Your own server or another service (OpenAI compatible)", protocol: "openai", url: "", model: "", needs_key: false, env: "" },
 ];
 
 /// Inference servers people run themselves, at the address each one listens on when nobody
@@ -75,7 +75,7 @@ pub const PRESETS: &[Preset] = &[
 pub const LOCAL_SERVERS: &[(&str, &str)] = &[
     ("LM Studio", "http://localhost:1234/v1"),
     ("Ollama", "http://localhost:11434/v1"),
-    ("llama.cpp o LocalAI", "http://localhost:8080/v1"),
+    ("llama.cpp or LocalAI", "http://localhost:8080/v1"),
     ("vLLM", "http://localhost:8000/v1"),
     ("Jan", "http://localhost:1337/v1"),
     ("text-generation-webui", "http://localhost:5000/v1"),
@@ -137,8 +137,8 @@ fn host_is_private(url: &str) -> bool {
 /// when it leaves this computer without encryption.
 pub fn exposure_note(url: &str) -> Option<String> {
     if url.starts_with("http://") && !host_is_loopback(url) {
-        let where_ = if host_is_private(url) { "della rete locale" } else { "su Internet" };
-        return Some(format!("Attenzione: {} è un altro computer {where_} e l'indirizzo non è cifrato (http). Quello che l'agente legge dai pacchetti viaggia in chiaro fino a quel server.", host_of(url)));
+        let where_ = if host_is_private(url) { crate::t!("della rete locale", "on the local network") } else { crate::t!("su Internet", "on the Internet") };
+        return Some(crate::tf!("Attenzione: {} è un altro computer {where_} e l'indirizzo non è cifrato (http). Quello che l'agente legge dai pacchetti viaggia in chiaro fino a quel server.", "Warning: {} is another computer {where_} and the address is not encrypted (http). What the agent reads from the packets travels in clear to that server.", host_of(url)));
     }
     None
 }
@@ -161,7 +161,7 @@ pub fn find_models(agent: &ApiAgent, key: Option<&str>, transport: &Transport, t
             }
         }
     }
-    Err(first_error.unwrap_or_else(|| "manca l'indirizzo del servizio".into()))
+    Err(first_error.unwrap_or_else(|| crate::t!("manca l'indirizzo del servizio", "the address of the service is missing").into()))
 }
 
 impl ApiAgent {
@@ -173,14 +173,14 @@ impl ApiAgent {
     /// Where the key is, in words (for the settings).
     pub fn key_state(&self) -> String {
         if !self.needs_key {
-            return "non serve una chiave".into();
+            return crate::t!("non serve una chiave", "no key needed").into();
         }
         if keys::get(&self.id).is_some() {
-            return format!("chiave nel {}", keys::place());
+            return crate::tf!("chiave nel {}", "key in the {}", keys::place());
         }
         match self.env_var().filter(|v| std::env::var(v).is_ok_and(|k| !k.trim().is_empty())) {
-            Some(v) => format!("chiave da {v}"),
-            None => "manca la chiave".into(),
+            Some(v) => crate::tf!("chiave da {v}", "key from {v}"),
+            None => crate::t!("manca la chiave", "the key is missing").into(),
         }
     }
 
@@ -263,7 +263,7 @@ pub fn curl_transport() -> Transport {
                 use std::os::unix::fs::OpenOptionsExt;
                 o.mode(0o600);
             }
-            let mut f = o.open(&hfile).map_err(|e| format!("non riesco a preparare la richiesta: {e}"))?;
+            let mut f = o.open(&hfile).map_err(|e| crate::tf!("non riesco a preparare la richiesta: {e}", "cannot prepare the request: {e}"))?;
             f.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
         }
         let mut cmd = Command::new(curl_program());
@@ -276,7 +276,7 @@ pub fn curl_transport() -> Transport {
             Ok(c) => c,
             Err(e) => {
                 let _ = std::fs::remove_file(&hfile);
-                return Err(format!("non riesco ad avviare curl: {e}"));
+                return Err(crate::tf!("non riesco ad avviare curl: {e}", "cannot start curl: {e}"));
             }
         };
         let stdin = child.stdin.take();
@@ -310,11 +310,11 @@ pub fn curl_transport() -> Transport {
         if code == 0 {
             let why = err.trim();
             return Err(if why.is_empty() && status.is_some_and(|s| !s.success()) {
-                "richiesta interrotta".into()
+                crate::t!("richiesta interrotta", "request interrupted").into()
             } else if why.is_empty() {
-                "nessuna risposta dal servizio".into()
+                crate::t!("nessuna risposta dal servizio", "no answer from the service").into()
             } else {
-                format!("nessuna risposta dal servizio ({})", clip(why, 200))
+                crate::tf!("nessuna risposta dal servizio ({})", "no answer from the service ({})", clip(why, 200))
             });
         }
         let v: Value = serde_json::from_str(&body).unwrap_or_else(|_| json!({"_text": body.chars().take(400).collect::<String>()}));
@@ -328,13 +328,13 @@ pub fn curl_transport() -> Transport {
 
 fn http_meaning(code: u16) -> &'static str {
     match code {
-        401 | 403 => "chiave non valida o senza permesso",
-        404 => "indirizzo o modello non trovato",
-        408 | 504 => "il servizio non ha risposto in tempo",
-        413 => "richiesta troppo grande",
-        429 => "troppe richieste o credito finito",
-        500..=599 => "errore del servizio",
-        _ => "richiesta rifiutata",
+        401 | 403 => crate::t!("chiave non valida o senza permesso", "key not valid or without permission"),
+        404 => crate::t!("indirizzo o modello non trovato", "address or model not found"),
+        408 | 504 => crate::t!("il servizio non ha risposto in tempo", "the service did not answer in time"),
+        413 => crate::t!("richiesta troppo grande", "request too large"),
+        429 => crate::t!("troppe richieste o credito finito", "too many requests or credit finished"),
+        500..=599 => crate::t!("errore del servizio", "service error"),
+        _ => crate::t!("richiesta rifiutata", "request refused"),
     }
 }
 
@@ -345,15 +345,15 @@ pub fn list_models(agent: &ApiAgent, key: Option<&str>, transport: &Transport) -
 
 pub fn list_models_within(agent: &ApiAgent, key: Option<&str>, transport: &Transport, timeout_s: u64) -> Result<Vec<(String, String)>, String> {
     if agent.url.trim().is_empty() {
-        return Err("manca l'indirizzo del servizio".into());
+        return Err(crate::t!("manca l'indirizzo del servizio", "the address of the service is missing").into());
     }
     let key = key.map(str::to_owned).filter(|k| !k.trim().is_empty()).or_else(|| agent.key());
     if agent.needs_key && key.is_none() {
-        return Err("manca la chiave: aggiungila nelle impostazioni dell'agente".into());
+        return Err(crate::t!("manca la chiave: aggiungila nelle impostazioni dell'agente", "the key is missing: add it in the agent's settings").into());
     }
     let req = HttpRequest { method: "GET", url: agent.endpoint("models"), headers: agent.headers(key.as_deref()), body: None, child: Arc::new(Mutex::new(None)), timeout_s };
     let v = transport(&req)?;
-    let list = v.get("data").or_else(|| v.get("models")).and_then(Value::as_array).ok_or("il servizio non ha restituito l'elenco dei modelli")?;
+    let list = v.get("data").or_else(|| v.get("models")).and_then(Value::as_array).ok_or(crate::t!("il servizio non ha restituito l'elenco dei modelli", "the service did not return the list of models"))?;
     let mut out: Vec<(String, String)> = list
         .iter()
         .filter_map(|m| {
@@ -445,14 +445,14 @@ impl Conn {
         let conn = Conn { inner: inner.clone(), events };
         let a = setup.agent;
         if a.url.trim().is_empty() || a.model.trim().is_empty() {
-            inner.emit(Event::Failed(format!("L'agente «{}» non ha {}: completalo nelle impostazioni dell'agente.", a.name, if a.url.trim().is_empty() { "un indirizzo" } else { "un modello" })));
+            inner.emit(Event::Failed(crate::tf!("L'agente «{}» non ha {}: completalo nelle impostazioni dell'agente.", "The agent «{}» has no {}: complete it in the agent's settings.", a.name, if a.url.trim().is_empty() { crate::t!("un indirizzo", "address") } else { crate::t!("un modello", "model") })));
             return conn;
         }
         if a.needs_key && inner.key.is_none() {
-            inner.emit(Event::Failed(format!("Manca la chiave di «{}»: aggiungila nelle impostazioni dell'agente (resta nel {}).", a.name, keys::place())));
+            inner.emit(Event::Failed(crate::tf!("Manca la chiave di «{}»: aggiungila nelle impostazioni dell'agente (resta nel {}).", "The key of «{}» is missing: add it in the agent's settings (it stays in the {}).", a.name, keys::place())));
             return conn;
         }
-        log(&format!("sessione: {} ({}, {}) modello {}", a.name, a.protocol, a.url, a.model));
+        log(&format!("session: {} ({}, {}) model {}", a.name, a.protocol, a.url, a.model));
         let me = inner.clone();
         std::thread::spawn(move || {
             let agent = me.agent.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -482,8 +482,8 @@ impl Conn {
             }
             *me.history.lock().unwrap_or_else(|e| e.into_inner()) = history;
             match &end {
-                Ok(stop) => log(&format!("turno finito: {stop}")),
-                Err(e) => log(&format!("turno fermato da un errore: {e}")),
+                Ok(stop) => log(&format!("turn finished: {stop}")),
+                Err(e) => log(&format!("turn stopped by an error: {e}")),
             }
             me.emit(match end {
                 Ok(stop) => Event::TurnEnd { stop, error: None },
@@ -541,7 +541,7 @@ fn close_open_calls(protocol: &str, history: &mut Vec<Value>) {
     if calls.is_empty() {
         return;
     }
-    let results = vec![("Fermato dalla persona.".to_owned(), false); calls.len()];
+    let results = vec![(crate::t!("Fermato dalla persona.", "Stopped by the person.").to_owned(), false); calls.len()];
     history.extend(tool_results(protocol, &calls, &results));
 }
 
@@ -567,22 +567,22 @@ impl Inner {
         let names: Vec<&str> = crate::kit::AGENTS.iter().map(|a| a.name).collect();
         let team: Vec<String> = crate::kit::AGENTS.iter().map(|a| format!("{}: {}", a.name, a.description)).collect();
         tools.push(ToolDef {
-            name: "squadra".into(),
-            description: format!("Affida una parte dell'analisi a un sub agent della squadra. Lavora da solo con gli strumenti di sola lettura e ti restituisce cosa ha trovato, con le prove. Più chiamate nella stessa risposta lavorano in parallelo. La squadra: {}.", team.join("; ")),
+            name: "team".into(),
+            description: format!("Hands a part of the analysis to a sub agent of the team. It works alone with the read-only tools and returns what it found, with the evidence. Several calls in the same answer run in parallel. The team: {}.", team.join("; ")),
             schema: json!({"type": "object", "properties": {
-                "agente": {"type": "string", "enum": names, "description": "Il sub agent."},
-                "compito": {"type": "string", "description": "Cosa deve fare: il perimetro (host, intervallo, protocollo) e cosa deve restituire."}
-            }, "required": ["agente", "compito"]}),
+                "agent": {"type": "string", "enum": names, "description": "The sub agent."},
+                "task": {"type": "string", "description": "What it must do: the scope (host, interval, protocol) and what it must return."}
+            }, "required": ["agent", "task"]}),
         });
         tools.push(ToolDef {
-            name: "piano".into(),
-            description: "Scrive o aggiorna il piano del lavoro, mostrato alla persona nel pannello: tutti i passi ogni volta, ciascuno con il suo stato.".into(),
+            name: "plan".into(),
+            description: "Writes or updates the plan of the work, shown to the person in the panel: all the steps every time, each with its status.".into(),
             schema: json!({"type": "object", "properties": {
-                "passi": {"type": "array", "items": {"type": "object", "properties": {
-                    "testo": {"type": "string"},
-                    "stato": {"type": "string", "enum": ["da_fare", "in_corso", "fatto"]}
-                }, "required": ["testo", "stato"]}}
-            }, "required": ["passi"]}),
+                "steps": {"type": "array", "items": {"type": "object", "properties": {
+                    "text": {"type": "string"},
+                    "status": {"type": "string", "enum": ["todo", "doing", "done"]}
+                }, "required": ["text", "status"]}}
+            }, "required": ["steps"]}),
         });
         tools
     }
@@ -634,7 +634,7 @@ impl Inner {
             if reply.calls.is_empty() {
                 if reply.text.trim().is_empty() && !reminded && reply.stop != "refusal" {
                     reminded = true;
-                    let ask = if sub.is_some() { "Hai finito con gli strumenti: scrivi ora il tuo risultato per l'orchestratore (cosa hai trovato, le prove con filtro e numeri dei pacchetti, cosa resta incerto)." } else { "Hai finito con gli strumenti: scrivi ora la risposta per la persona." };
+                    let ask = if sub.is_some() { "You are done with the tools: now write your result for the orchestrator (what you found, the evidence with filter and packet numbers, what stays uncertain)." } else { "You are done with the tools: now write the answer for the person." };
                     history.push(user_message(&protocol, ask));
                     continue;
                 }
@@ -643,7 +643,7 @@ impl Inner {
             let mut results: Vec<Option<(String, bool)>> = vec![None; reply.calls.len()];
             let mut team = Vec::new();
             for (i, call) in reply.calls.iter().enumerate() {
-                if call.name == "squadra" && sub.is_none() {
+                if call.name == "team" && sub.is_none() {
                     team.push(i);
                 } else {
                     results[i] = Some(self.tool(call, sub));
@@ -659,13 +659,13 @@ impl Inner {
                     })
                     .collect();
                 for (i, h) in handles {
-                    results[i] = Some(h.join().unwrap_or_else(|_| ("il sub agent si è fermato per un errore".into(), false)));
+                    results[i] = Some(h.join().unwrap_or_else(|_| ("the sub agent stopped because of an error".into(), false)));
                 }
             }
             let results: Vec<(String, bool)> = results.into_iter().map(Option::unwrap_or_default).collect();
             history.extend(tool_results(&protocol, &reply.calls, &results));
         }
-        if sub.is_some() { Ok(format!("{last_text}\n(il sub agent ha finito i passi a disposizione)")) } else { Ok("max_turn_requests".into()) }
+        if sub.is_some() { Ok(format!("{last_text}\n(the sub agent used up its steps)")) } else { Ok("max_turn_requests".into()) }
     }
 
     /// Ask the person when the tool needs it (the panel answers by itself what the policy allows).
@@ -677,9 +677,9 @@ impl Inner {
         let (tx, rx) = channel();
         self.perms.lock().unwrap_or_else(|e| e.into_inner()).insert(n, tx);
         let options = vec![
-            PermOption { id: "allow".into(), name: "Consenti".into(), kind: "allow_once".into() },
-            PermOption { id: "always".into(), name: "Consenti sempre".into(), kind: "allow_always".into() },
-            PermOption { id: "reject".into(), name: "Rifiuta".into(), kind: "reject_once".into() },
+            PermOption { id: "allow".into(), name: crate::t!("Consenti", "Allow").into(), kind: "allow_once".into() },
+            PermOption { id: "always".into(), name: crate::t!("Consenti sempre", "Always allow").into(), kind: "allow_always".into() },
+            PermOption { id: "reject".into(), name: crate::t!("Rifiuta", "Reject").into(), kind: "reject_once".into() },
         ];
         self.emit(Event::Permission { id: json!(n), name: name.to_owned(), title: title.to_owned(), detail: detail.to_owned(), options });
         let answer = loop {
@@ -703,11 +703,11 @@ impl Inner {
         }
     }
 
-    /// Run one tool call (not `squadra`): the window's tools, or the plan.
+    /// Run one tool call (not `team`): the window's tools, or the plan.
     fn tool(&self, call: &Call, sub: Option<&str>) -> (String, bool) {
         let detail = args_line(&call.args);
         let (perm_name, title) = match call.name.as_str() {
-            "piano" => ("TodoWrite".to_owned(), "piano".to_owned()),
+            "plan" => ("TodoWrite".to_owned(), "plan".to_owned()),
             n => (n.to_owned(), match sub {
                 Some(s) => format!("{s}: {n}"),
                 None => n.to_owned(),
@@ -715,22 +715,22 @@ impl Inner {
         };
         self.emit(Event::Tool { id: call.id.clone(), name: perm_name.clone(), title: title.clone(), kind: "other".into(), status: "pending".into(), detail: detail.clone() });
         if !self.allowed(&perm_name, &title, &detail) {
-            self.emit(Event::ToolUpdate { id: call.id.clone(), status: Some("failed".into()), title: None, detail: Some("rifiutato".into()) });
-            return ("La persona non ha dato il permesso per questo strumento. Trova un'altra strada o chiedi.".into(), false);
+            self.emit(Event::ToolUpdate { id: call.id.clone(), status: Some("failed".into()), title: None, detail: Some(crate::t!("rifiutato", "refused").into()) });
+            return ("The person did not give permission for this tool. Find another way or ask.".into(), false);
         }
         let out: Result<String, String> = match call.name.as_str() {
-            "piano" => {
+            "plan" => {
                 let steps: Vec<(String, String)> = call
                     .args
-                    .get("passi")
+                    .get("steps")
                     .and_then(Value::as_array)
                     .map(|a| {
                         a.iter()
                             .filter_map(|p| {
-                                let t = p.get("testo").and_then(Value::as_str)?.to_owned();
-                                let s = match p.get("stato").and_then(Value::as_str).unwrap_or("") {
-                                    "fatto" => "done",
-                                    "in_corso" => "doing",
+                                let t = p.get("text").and_then(Value::as_str)?.to_owned();
+                                let s = match p.get("status").and_then(Value::as_str).unwrap_or("") {
+                                    "done" => "done",
+                                    "doing" => "doing",
                                     _ => "todo",
                                 };
                                 Some((t, s.to_owned()))
@@ -739,16 +739,16 @@ impl Inner {
                     })
                     .unwrap_or_default();
                 self.emit(Event::Plan(steps));
-                Ok("Piano aggiornato.".into())
+                Ok("Plan updated.".into())
             }
             n if n.starts_with("wire_") => {
                 if sub.is_some() && !read_only(n) {
-                    Err("I sub agent leggono soltanto: chiedi all'orchestratore di farlo.".into())
+                    Err("Sub agents only read: ask the orchestrator to do it.".into())
                 } else {
                     crate::tools::call(&self.sh, n, &call.args)
                 }
             }
-            n => Err(format!("Lo strumento «{n}» non esiste.")),
+            n => Err(format!("The tool «{n}» does not exist.")),
         };
         let ok = out.is_ok();
         let shown_out = match &out {
@@ -761,29 +761,29 @@ impl Inner {
         }
     }
 
-    /// The `squadra` tool: a sub agent's own loop, with its role and the read-only tools.
+    /// The `team` tool: a sub agent's own loop, with its role and the read-only tools.
     fn delegate(self: &Arc<Self>, call: &Call) -> (String, bool) {
-        let who = call.args.get("agente").and_then(Value::as_str).unwrap_or("").to_owned();
-        let task = call.args.get("compito").and_then(Value::as_str).unwrap_or("").to_owned();
+        let who = call.args.get("agent").and_then(Value::as_str).unwrap_or("").to_owned();
+        let task = call.args.get("task").and_then(Value::as_str).unwrap_or("").to_owned();
         let Some(member) = crate::kit::AGENTS.iter().find(|a| a.name == who) else {
-            return (format!("Nella squadra non c'è «{who}». Sono: {}.", crate::kit::AGENTS.iter().map(|a| a.name).collect::<Vec<_>>().join(", ")), false);
+            return (format!("There is no «{who}» in the team. They are: {}.", crate::kit::AGENTS.iter().map(|a| a.name).collect::<Vec<_>>().join(", ")), false);
         };
         self.emit(Event::Tool { id: call.id.clone(), name: "Agent".into(), title: member.name.into(), kind: "other".into(), status: "pending".into(), detail: format!("{}: {}", member.name, clip(&task, 160)) });
         if !self.allowed("Agent", member.name, &task) {
-            self.emit(Event::ToolUpdate { id: call.id.clone(), status: Some("failed".into()), title: None, detail: Some("rifiutato".into()) });
-            return ("La persona non ha dato il permesso di affidare questo compito.".into(), false);
+            self.emit(Event::ToolUpdate { id: call.id.clone(), status: Some("failed".into()), title: None, detail: Some(crate::t!("rifiutato", "refused").into()) });
+            return ("The person did not give permission to hand out this task.".into(), false);
         }
         let protocol = self.agent.lock().unwrap_or_else(|e| e.into_inner()).protocol.clone();
-        let system = format!("{}\n\nLavori dentro Wire Orchestrator Agent, accanto a Wireshark: gli strumenti wire_* leggono la cattura aperta nella finestra. Rispondi in italiano.", crate::kit::agent_prompt(member));
+        let system = format!("{}\n\nYou work inside Wire Orchestrator Agent, beside Wireshark: the wire_* tools read the capture open in the window.", crate::kit::agent_prompt(member));
         let mut history = vec![user_message(&protocol, &task)];
         let tools = self.sub_tools();
         let (text, ok) = match self.run(&system, &tools, &mut history, SUB_STEPS, Some(member.name)) {
             Ok(t) if !t.trim().is_empty() => (t, true),
-            Ok(_) => ("Il sub agent non ha restituito nulla.".into(), false),
-            Err(e) => (format!("Il sub agent si è fermato: {e}"), false),
+            Ok(_) => ("The sub agent returned nothing.".into(), false),
+            Err(e) => (format!("The sub agent stopped: {e}"), false),
         };
         self.emit(Event::ToolUpdate { id: call.id.clone(), status: Some(if ok { "completed" } else { "failed" }.into()), title: None, detail: Some(clip(&text, 8000)) });
-        (format!("Risultato di {}:\n{text}", member.name), ok)
+        (format!("Result of {}:\n{text}", member.name), ok)
     }
 }
 
@@ -799,7 +799,7 @@ fn compact(history: &[Value]) -> Vec<Value> {
     const KEEP: usize = 8;
     const MAX: usize = 1500;
     let cut = history.len().saturating_sub(KEEP);
-    let shorten = |s: &str| if s.chars().count() > MAX { format!("{}\n… (risultato accorciato: richiamalo se serve)", s.chars().take(MAX).collect::<String>()) } else { s.to_owned() };
+    let shorten = |s: &str| if s.chars().count() > MAX { format!("{}\n… (result shortened: call it again if needed)", s.chars().take(MAX).collect::<String>()) } else { s.to_owned() };
     history
         .iter()
         .enumerate()
@@ -848,7 +848,7 @@ fn request_body(agent: &ApiAgent, system: &str, tools: &[ToolDef], history: &[Va
 /// One step's answer.
 pub fn parse_reply(protocol: &str, v: &Value) -> Result<Reply, String> {
     if protocol == "anthropic" {
-        let content = v.get("content").and_then(Value::as_array).ok_or_else(|| format!("risposta senza contenuto: {}", clip(&v.to_string(), 200)))?;
+        let content = v.get("content").and_then(Value::as_array).ok_or_else(|| crate::tf!("risposta senza contenuto: {}", "answer without content: {}", clip(&v.to_string(), 200)))?;
         let mut r = Reply { stop: v.get("stop_reason").and_then(Value::as_str).unwrap_or("end_turn").to_owned(), message: json!({"role": "assistant", "content": content}), ..Default::default() };
         for b in content {
             match b.get("type").and_then(Value::as_str) {
@@ -863,7 +863,7 @@ pub fn parse_reply(protocol: &str, v: &Value) -> Result<Reply, String> {
         }
         Ok(r)
     } else {
-        let choice = v.pointer("/choices/0").ok_or_else(|| format!("risposta senza scelte: {}", clip(&v.to_string(), 200)))?;
+        let choice = v.pointer("/choices/0").ok_or_else(|| crate::tf!("risposta senza scelte: {}", "answer without choices: {}", clip(&v.to_string(), 200)))?;
         let msg = choice.get("message").cloned().unwrap_or_else(|| json!({}));
         let mut r = Reply { text: msg.get("content").and_then(Value::as_str).unwrap_or("").to_owned(), ..Default::default() };
         r.thought = msg.get("reasoning_content").or_else(|| msg.get("reasoning")).and_then(Value::as_str).unwrap_or("").to_owned();
@@ -954,7 +954,7 @@ mod tests {
         assert!(exposure_note("https://server.esempio.com/v1").is_none());
         assert!(exposure_note("http://192.168.1.20:8000/v1").unwrap().contains("192.168.1.20 è un altro computer della rete locale"));
         assert!(exposure_note("http://llm.esempio.com/v1").unwrap().contains("su Internet"));
-        assert!(PRESETS.iter().any(|p| p.url.is_empty() && !p.needs_key && p.name.starts_with("Server personale")));
+        assert!(PRESETS.iter().any(|p| p.url.is_empty() && !p.needs_key && p.name.starts_with("Your own server")));
     }
 
     /// A personal server given without its `/v1` is found there, and the address that answered
@@ -1035,9 +1035,9 @@ mod tests {
             let body = r.body.clone().unwrap_or_default();
             let system = body["messages"][0]["content"].as_str().unwrap_or("").to_owned();
             let last = body["messages"].as_array().and_then(|m| m.last()).cloned().unwrap_or_default();
-            let who = if system.contains("inventarista") {
+            let who = if system.contains("inventory taker") {
                 "inventario"
-            } else if system.contains("specialista DNS") {
+            } else if system.contains("DNS specialist") {
                 "dns"
             } else {
                 "orchestratore"
@@ -1045,15 +1045,15 @@ mod tests {
             seen.lock().unwrap().push(who.to_owned());
             let msg = match (who, last["role"].as_str()) {
                 ("orchestratore", Some("user")) => json!({"role": "assistant", "content": null, "tool_calls": [
-                    {"id": "p", "type": "function", "function": {"name": "piano", "arguments": "{\"passi\":[{\"testo\":\"Quadro\",\"stato\":\"in_corso\"}]}"}},
+                    {"id": "p", "type": "function", "function": {"name": "plan", "arguments": "{\"steps\":[{\"text\":\"Quadro\",\"status\":\"doing\"}]}"}},
                     {"id": "s", "type": "function", "function": {"name": "wire_status", "arguments": "{}"}},
-                    {"id": "a", "type": "function", "function": {"name": "squadra", "arguments": "{\"agente\":\"wire-inventario\",\"compito\":\"quadro\"}"}},
-                    {"id": "b", "type": "function", "function": {"name": "squadra", "arguments": "{\"agente\":\"wire-dns\",\"compito\":\"dns\"}"}}
+                    {"id": "a", "type": "function", "function": {"name": "team", "arguments": "{\"agent\":\"wire-inventory\",\"task\":\"quadro\"}"}},
+                    {"id": "b", "type": "function", "function": {"name": "team", "arguments": "{\"agent\":\"wire-dns\",\"task\":\"dns\"}"}}
                 ]}),
                 ("orchestratore", _) => {
                     let results: Vec<String> = body["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").map(|m| m["content"].as_str().unwrap_or("").to_owned()).collect();
-                    assert!(results.iter().any(|t| t.contains("Risultato di wire-inventario") && t.contains("niente da inventariare")));
-                    assert!(results.iter().any(|t| t.contains("Risultato di wire-dns")));
+                    assert!(results.iter().any(|t| t.contains("Result of wire-inventory") && t.contains("niente da inventariare")));
+                    assert!(results.iter().any(|t| t.contains("Result of wire-dns")));
                     json!({"role": "assistant", "content": "Fatto: la squadra ha lavorato."})
                 }
                 ("inventario", Some("user")) => json!({"role": "assistant", "content": null, "tool_calls": [{"id": "i1", "type": "function", "function": {"name": "wire_status", "arguments": "{}"}}]}),
@@ -1104,7 +1104,7 @@ mod tests {
             let msg = if last["role"] == "user" {
                 json!({"role": "assistant", "content": null, "tool_calls": [{"id": "x", "type": "function", "function": {"name": "wire_capture_start", "arguments": "{}"}}]})
             } else {
-                assert!(last["content"].as_str().unwrap().contains("non ha dato il permesso"));
+                assert!(last["content"].as_str().unwrap().contains("did not give permission"));
                 json!({"role": "assistant", "content": "Va bene, non catturo."})
             };
             Ok(json!({"choices": [{"message": msg, "finish_reason": "stop"}]}))

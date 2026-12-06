@@ -32,7 +32,7 @@ jobs:
         run: cargo test --release
 
   # The plugin jobs build for the Wireshark 4.6 series, the one the package managers ship. For
-  # Wireshark 5.0 the same recipe takes -DWIRESHARK_SOURCE_DIR (see docs/INSTALLAZIONE.md); it has
+  # Wireshark 5.0 the same recipe takes -DWIRESHARK_SOURCE_DIR (see docs/INSTALL.md); it has
   # no job yet because no package manager offers the 5.0 headers.
   plugin-macos:
     name: Wireshark plugin (macOS, Wireshark 4.6 headers from Homebrew, Qt 6.9.3)
@@ -125,8 +125,8 @@ jobs:
           for i in $(seq 90); do [ -s "$WIRE_AGENT_HOME/window.port" ] && break; sleep 1; done
           test -s "$WIRE_AGENT_HOME/window.port" || { echo "::error::The panel did not start inside Wireshark"; tail -30 wireshark.log; exit 1; }
           sleep 5
-          target/release/wire-orchestrator-agent collega claude | tee collega.txt
-          grep -q "aperto con il plugin" collega.txt
+          WOA_LANG=en target/release/wire-orchestrator-agent connect claude | tee connect.txt
+          grep -q "open with the plugin" connect.txt
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"wire_status","arguments":{}}}' '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"wire_stats","arguments":{"kind":"dns"}}}' | target/release/wire-orchestrator-agent mcp | tee status.txt
           grep -q "scenario.pcap" status.txt && grep -q "294" status.txt
           # Nothing but the person closes the panel: after all this it is still open.

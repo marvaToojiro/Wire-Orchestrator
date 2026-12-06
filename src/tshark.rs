@@ -176,9 +176,9 @@ pub fn locate(hint: Option<&Path>) -> Result<Tools, String> {
         _ => None,
     }
     .or_else(|| find("tshark", None))
-    .ok_or_else(|| "Non trovo tshark: installa Wireshark (su macOS in /Applications, su Windows in Programmi, su Linux il pacchetto tshark) o indica il percorso in Preferenze › Assistente › Wireshark.".to_owned())?;
+    .ok_or_else(|| crate::t!("Non trovo tshark: installa Wireshark (su macOS in /Applications, su Windows in Programmi, su Linux il pacchetto tshark) o indica il percorso in Preferenze › Assistente › Wireshark.", "I cannot find tshark: install Wireshark (on macOS in /Applications, on Windows in Program Files, on Linux the tshark package) or give the path in Preferences › Assistant › Wireshark.").to_owned())?;
     let dir = tshark.parent().map(Path::to_path_buf);
-    let out = Command::new(&tshark).arg("--version").stdin(Stdio::null()).output().map_err(|e| format!("tshark non parte: {e}"))?;
+    let out = Command::new(&tshark).arg("--version").stdin(Stdio::null()).output().map_err(|e| crate::tf!("tshark non parte: {e}", "tshark does not start: {e}"))?;
     let version = String::from_utf8_lossy(&out.stdout).lines().next().unwrap_or("").trim().to_owned();
     Ok(Tools { dumpcap: find("dumpcap", dir.as_deref()), editcap: find("editcap", dir.as_deref()), dftest: find("dftest", dir.as_deref()), tshark, version })
 }
@@ -210,7 +210,7 @@ pub fn run_limited(cmd: Command, name: &str) -> Result<(Vec<u8>, Vec<u8>, bool),
 
 fn run_within(mut cmd: Command, name: &str, limit: std::time::Duration, max_out: u64) -> Result<(Vec<u8>, Vec<u8>, bool), String> {
     use std::io::Read;
-    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("{name} non parte: {e}"))?;
+    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| crate::tf!("{name} non parte: {e}", "{name} does not start: {e}"))?;
     let (mut o, mut e) = (child.stdout.take(), child.stderr.take());
     let over = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let over2 = over.clone();
@@ -250,11 +250,11 @@ fn run_within(mut cmd: Command, name: &str, limit: std::time::Duration, max_out:
     let (stdout, full) = out.join().unwrap_or_default();
     let stderr = err.join().unwrap_or_default();
     if full {
-        return Err(format!("{name} ha prodotto più di {} MB: la cattura è troppo grande per questa operazione. Restringi con un filtro o un intervallo di pacchetti.", max_out / (1024 * 1024)));
+        return Err(crate::tf!("{name} ha prodotto più di {} MB: la cattura è troppo grande per questa operazione. Restringi con un filtro o un intervallo di pacchetti.", "{name} produced more than {} MB: the capture is too large for this operation. Narrow it with a filter or a range of packets.", max_out / (1024 * 1024)));
     }
     match status {
         Some(s) => Ok((stdout, stderr, s.success())),
-        None => Err(format!("{name} non ha finito entro {} s ed è stato fermato: la cattura è troppo grande per questa operazione. Restringi con un filtro, o alza il limite con WIRE_TSHARK_TIMEOUT_S.", limit.as_secs())),
+        None => Err(crate::tf!("{name} non ha finito entro {} s ed è stato fermato: la cattura è troppo grande per questa operazione. Restringi con un filtro, o alza il limite con WIRE_TSHARK_TIMEOUT_S.", "{name} did not finish within {} s and was stopped: the capture is too large for this operation. Narrow it with a filter, or raise the limit with WIRE_TSHARK_TIMEOUT_S.", limit.as_secs())),
     }
 }
 
@@ -278,7 +278,7 @@ fn known_copy(file: &Path) -> Option<PathBuf> {
 /// Copy a capture into a folder of the temporary directory that only this user can enter,
 /// replacing the copy of an older version of the same file.
 fn private_copy(file: &Path) -> Result<PathBuf, String> {
-    let (len, date) = stamp(file).ok_or("file illeggibile")?;
+    let (len, date) = stamp(file).ok_or(crate::t!("file illeggibile", "unreadable file"))?;
     let dir = std::env::temp_dir().join(format!("wire-orchestrator-agent-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     #[cfg(unix)]
@@ -347,7 +347,7 @@ impl Tools {
     /// A tshark error as a sentence for the model.
     fn error(out: &Output, what: &str) -> String {
         let e = out.stderr.lines().map(str::trim).filter(|l| !l.is_empty()).map(|l| l.strip_prefix("tshark: ").unwrap_or(l)).collect::<Vec<_>>().join(" ");
-        if e.is_empty() { format!("{what} non riuscito.") } else { format!("{what}: {e}") }
+        if e.is_empty() { crate::tf!("{what} non riuscito.", "{what} failed.") } else { format!("{what}: {e}") }
     }
 
     /// Every packet of a file as the list's rows.
@@ -359,7 +359,7 @@ impl Tools {
         a.push(format!("-Eaggregator={AGG}").into());
         let out = self.run(&a)?;
         if !out.ok && out.stdout.trim().is_empty() {
-            return Err(Self::error(&out, "Lettura del file"));
+            return Err(Self::error(&out, crate::t!("Lettura del file", "Reading the file")));
         }
         let mut rows = Vec::new();
         for line in out.stdout.lines() {
@@ -426,7 +426,7 @@ impl Tools {
         a.extend(Self::args(["-c", &n.to_string(), "-Y", &format!("frame.number == {n}"), "-T", "pdml"]));
         let out = self.run(&a)?;
         if out.stdout.trim().is_empty() {
-            return Err(if out.stderr.is_empty() { format!("Non c'è un pacchetto {n}.") } else { Self::error(&out, "Lettura del pacchetto") });
+            return Err(if out.stderr.is_empty() { crate::tf!("Non c'è un pacchetto {n}.", "There is no packet {n}.") } else { Self::error(&out, crate::t!("Lettura del pacchetto", "Reading the packet")) });
         }
         Ok(parse_pdml(&out.stdout))
     }
@@ -437,8 +437,8 @@ impl Tools {
         a.push(file.as_os_str().to_owned());
         a.extend(Self::args(["-c", &n.to_string(), "-Y", &format!("frame.number == {n}"), "-T", "json", "-x"]));
         let out = self.run(&a)?;
-        let v: serde_json::Value = serde_json::from_str(out.stdout.trim()).map_err(|_| "byte non letti".to_owned())?;
-        let hex = v.pointer("/0/_source/layers/frame_raw/0").and_then(|x| x.as_str()).ok_or("byte non letti")?;
+        let v: serde_json::Value = serde_json::from_str(out.stdout.trim()).map_err(|_| crate::t!("byte non letti", "bytes not read").to_owned())?;
+        let hex = v.pointer("/0/_source/layers/frame_raw/0").and_then(|x| x.as_str()).ok_or(crate::t!("byte non letti", "bytes not read"))?;
         Ok((0..hex.len() / 2).filter_map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok()).collect())
     }
 
@@ -449,7 +449,7 @@ impl Tools {
         a.extend(Self::args(["-q", "-z", &format!("follow,{},raw,{stream}", if tcp { "tcp" } else { "udp" })]));
         let out = self.run(&a)?;
         if !out.ok && out.stdout.trim().is_empty() {
-            return Err(Self::error(&out, "Flusso"));
+            return Err(Self::error(&out, crate::t!("Flusso", "Stream")));
         }
         let mut client = String::new();
         let mut server = String::new();
@@ -477,7 +477,7 @@ impl Tools {
             chunks.push((!from_server, bytes));
         }
         if client.is_empty() && chunks.is_empty() {
-            return Err(format!("Non c'è il flusso {} {stream}.", if tcp { "TCP" } else { "UDP" }));
+            return Err(crate::tf!("Non c'è il flusso {} {stream}.", "There is no stream {} {stream}.", if tcp { "TCP" } else { "UDP" }));
         }
         Ok((client, server, chunks))
     }
@@ -492,7 +492,7 @@ impl Tools {
         a.extend(Self::args(["-q", "-z", &z]));
         let out = self.run(&a)?;
         if !out.ok && out.stdout.trim().is_empty() {
-            return Err(Self::error(&out, "Conversazioni"));
+            return Err(Self::error(&out, crate::t!("Conversazioni", "Conversations")));
         }
         let mut list = Vec::new();
         for line in out.stdout.lines() {
@@ -535,7 +535,7 @@ impl Tools {
         a.extend(Self::args(["-q", "-z", &z]));
         let out = self.run(&a)?;
         if !out.ok && out.stdout.trim().is_empty() {
-            return Err(Self::error(&out, "Endpoint"));
+            return Err(Self::error(&out, crate::t!("Endpoint", "Endpoints")));
         }
         let mut list = Vec::new();
         let mut in_table = false;
@@ -582,7 +582,7 @@ impl Tools {
         a.extend(Self::args(["-q", "-z", &z]));
         let out = self.run(&a)?;
         if !out.ok && out.stdout.trim().is_empty() {
-            return Err(Self::error(&out, "Gerarchia dei protocolli"));
+            return Err(Self::error(&out, crate::t!("Gerarchia dei protocolli", "Protocol hierarchy")));
         }
         let mut rows = Vec::new();
         for line in out.stdout.lines() {
@@ -614,7 +614,7 @@ impl Tools {
         a.push(format!("-Eaggregator={AGG}").into());
         let out = self.run(&a)?;
         if !out.ok && out.stdout.trim().is_empty() && !out.stderr.is_empty() {
-            return Err(Self::error(&out, "Avvisi esperti"));
+            return Err(Self::error(&out, crate::t!("Avvisi esperti", "Expert notes")));
         }
         let mut groups: Vec<ExpertRow> = Vec::new();
         for line in out.stdout.lines() {
@@ -655,7 +655,7 @@ impl Tools {
         a.push(format!("-Eaggregator={AGG}").into());
         let out = self.run(&a)?;
         if !out.ok && out.stdout.trim().is_empty() && !out.stderr.is_empty() {
-            return Err(Self::error(&out, "Nomi"));
+            return Err(Self::error(&out, crate::t!("Nomi", "Names")));
         }
         let mut rows: Vec<NameRow> = Vec::new();
         let mut add = |name: &str, source: &'static str, addrs: Vec<String>, n: u32| {
@@ -718,7 +718,7 @@ impl Tools {
         a.push(format!("-Eaggregator={AGG}").into());
         let out = self.run(&a)?;
         if !out.ok && out.stdout.trim().is_empty() && !out.stderr.is_empty() {
-            return Err(Self::error(&out, "Campi"));
+            return Err(Self::error(&out, crate::t!("Campi", "Fields")));
         }
         let mut rows = Vec::new();
         for line in out.stdout.lines() {
@@ -738,7 +738,7 @@ impl Tools {
         a.extend(Self::args(["-q", "-z", stat]));
         let out = self.run(&a)?;
         if !out.ok || out.stdout.trim().is_empty() {
-            return Err(Self::error(&out, "Statistica"));
+            return Err(Self::error(&out, crate::t!("Statistica", "Statistic")));
         }
         Ok(out.stdout)
     }
@@ -773,7 +773,7 @@ impl Tools {
             a.extend(Self::args(["-F", "pcap"]));
         }
         let r = self.run(&a)?;
-        if r.ok || out.is_file() { Ok(()) } else { Err(Self::error(&r, "Salvataggio")) }
+        if r.ok || out.is_file() { Ok(()) } else { Err(Self::error(&r, crate::t!("Salvataggio", "Saving"))) }
     }
 
     /// Copy a file with the agent's comments on the packets (editcap -a), or plainly.
@@ -807,9 +807,9 @@ fn sev_level(v: u64) -> Option<u8> {
 
 pub fn sev_label(s: u8) -> &'static str {
     match s {
-        3 => "errore",
-        2 => "avviso",
-        1 => "nota",
+        3 => "error",
+        2 => "warning",
+        1 => "note",
         _ => "chat",
     }
 }
@@ -855,8 +855,8 @@ fn take_frames_bytes(toks: &[&str]) -> Option<(u64, u64, usize)> {
 /// tshark's words about a wrong filter, in one sentence.
 fn filter_error(stderr: &str) -> String {
     let lines: Vec<&str> = stderr.lines().map(|l| l.trim_end()).filter(|l| !l.trim().is_empty()).collect();
-    let first = lines.first().map(|l| l.trim().strip_prefix("tshark: ").unwrap_or(l.trim()).strip_prefix("dftest: ").unwrap_or(l.trim())).unwrap_or("filtro non valido");
-    format!("Filtro non valido: {first}")
+    let first = lines.first().map(|l| l.trim().strip_prefix("tshark: ").unwrap_or(l.trim()).strip_prefix("dftest: ").unwrap_or(l.trim())).unwrap_or(crate::t!("filtro non valido", "invalid filter"));
+    crate::tf!("Filtro non valido: {first}", "Invalid filter: {first}")
 }
 
 fn xml_unescape(s: &str) -> String {

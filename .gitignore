@@ -3,7 +3,7 @@
 /build/
 /build-*/
 /dist/
-# Qt development files downloaded for the build (see docs/INSTALLAZIONE.md)
+# Qt development files downloaded for the build (see docs/INSTALL.md)
 /.qt/
 /aqtinstall.log
 # Local preview screenshots and logs of the helper window

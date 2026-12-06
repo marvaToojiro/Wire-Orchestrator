@@ -59,8 +59,18 @@ QFont plexMono(double pt);
 QString panelStyle();
 QString lineStyle();
 QString prefsStyle();
+/// The panel's language: English, or Italian. The core decides (the person's choice, else
+/// the language Wireshark runs in) and says it in every state.
+bool english();
+void setEnglish(bool on);
 /// Text with HTML escaped.
 QString escape(const QString &s);
 /// The agent's prose: headings, bullets and numbers, **bold**, `code`, fenced blocks → HTML.
 QString markdownToHtml(const QString &text);
 } // namespace Woa
+
+/// A text for the person, in the panel's language.
+inline QString WT(const char *it, const char *en)
+{
+    return QString::fromUtf8(Woa::english() ? en : it);
+}

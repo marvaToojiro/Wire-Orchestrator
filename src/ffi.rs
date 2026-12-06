@@ -176,7 +176,7 @@ impl LineHost for FfiLineHost<'_> {
     fn start_capture(&mut self, iface: Option<String>) -> Result<String, String> {
         let name = iface.unwrap_or_else(|| self.sh.prefs().iface.clone());
         self.sh.start_capture(crate::capture::Options { iface: name.clone(), filter: String::new(), promisc: true, max_packets: None, duration: None })?;
-        Ok(if name.is_empty() { "l'interfaccia scelta in Wireshark".into() } else { name })
+        Ok(if name.is_empty() { crate::t!("l'interfaccia scelta in Wireshark", "the interface chosen in Wireshark").into() } else { name })
     }
     fn apply_filter(&mut self, text: &str) -> Result<usize, String> {
         self.sh.apply_filter(text)
@@ -263,7 +263,7 @@ impl Core {
             match rx.try_recv() {
                 Ok(Ok(models)) => {
                     let k = models.len();
-                    let mut note = if k == 0 { "Il servizio risponde, ma non elenca modelli da chat.".to_owned() } else if k == 1 { "Il servizio risponde: 1 modello.".to_owned() } else { format!("Il servizio risponde: {k} modelli.") };
+                    let mut note = if k == 0 { crate::t!("Il servizio risponde, ma non elenca modelli da chat.", "The service answers, but lists no chat models.").to_owned() } else if k == 1 { crate::t!("Il servizio risponde: 1 modello.", "The service answers: 1 model.").to_owned() } else { crate::tf!("Il servizio risponde: {k} modelli.", "The service answers: {k} models.") };
                     // The address that answered, when it isn't the one typed, takes its place.
                     let fixed = self.dock.form.fixed_url.lock().unwrap_or_else(|e| e.into_inner()).take();
                     let mut url = match &who {
@@ -271,7 +271,7 @@ impl Core {
                         Some(id) => self.dock.api_agents.iter().find(|a| a.id == *id).map(|a| a.url.clone()).unwrap_or_default(),
                     };
                     if let Some(f) = fixed {
-                        note.push_str(&format!(" Indirizzo corretto in {f}."));
+                        note.push_str(&crate::tf!(" Indirizzo corretto in {f}.", " Address corrected to {f}."));
                         match &who {
                             None => self.dock.form.url = f.clone(),
                             Some(id) => {
@@ -295,7 +295,7 @@ impl Core {
                 }
                 Ok(Err(e)) => self.dock.form.note = Some((false, e)),
                 Err(std::sync::mpsc::TryRecvError::Empty) => self.dock.form.checking = Some((who, rx)),
-                Err(_) => self.dock.form.note = Some((false, "Verifica non riuscita.".into())),
+                Err(_) => self.dock.form.note = Some((false, crate::t!("Verifica non riuscita.", "Check failed.").into())),
             }
         }
         if let Some(rx) = self.dock.form.local.take() {
@@ -310,7 +310,7 @@ impl Core {
     /// The transcript's fingerprint: the panel redraws it when this changes.
     fn fingerprint(&self) -> String {
         let d = &self.dock;
-        let mut f = format!("{}|{}|{}|{}|{}|{}|{:?}|{}|", d.items.len(), d.queued.len(), d.busy(), d.stopping.is_some(), d.phase as u8, d.open_tools.len(), d.editing.as_ref().map(|(k, _)| *k), d.stopped);
+        let mut f = format!("{}{}|{}|{}|{}|{}|{}|{:?}|{}|", crate::lang::code(), d.items.len(), d.queued.len(), d.busy(), d.stopping.is_some(), d.phase as u8, d.open_tools.len(), d.editing.as_ref().map(|(k, _)| *k), d.stopped);
         for it in &d.items {
             match it {
                 Item::User { text, chips } => f.push_str(&format!("u{}{}", text.len(), chips.len())),
@@ -345,7 +345,7 @@ impl Core {
             }
             Item::Did { tool, text, ok, outside, args, result } => {
                 let what = if text.is_empty() { crate::tools::tool_label(tool) } else { crate::engine::clip(text, 120) };
-                let what = if *outside { format!("Da un altro agente: {what}") } else { what };
+                let what = if *outside { crate::tf!("Da un altro agente: {what}", "From another agent: {what}") } else { what };
                 let st = if *ok { crate::engine::ToolState::Done } else { crate::engine::ToolState::Failed };
                 json!({"kind": "tool", "summary": what, "raw": false, "state": st.id(), "word": st.word(), "args": args, "result": result, "ago": ago, "open": open})
             }
@@ -387,13 +387,13 @@ impl Core {
         });
         drop(st);
         let busy_text = if d.waiting_answer() {
-            "In attesa della tua risposta".to_owned()
+            crate::t!("In attesa della tua risposta", "Waiting for your answer").to_owned()
         } else if d.stopping.is_some() {
-            "Arresto…".to_owned()
+            crate::t!("Arresto…", "Stopping…").to_owned()
         } else if d.phase == Phase::Starting {
-            if d.status_note.is_empty() { "Avvio dell'agente…".to_owned() } else { crate::engine::clip(&d.status_note, 80) }
+            if d.status_note.is_empty() { crate::t!("Avvio dell'agente…", "Starting the agent…").to_owned() } else { crate::engine::clip(&d.status_note, 80) }
         } else {
-            format!("Sta pensando da {}", crate::engine::span(d.turn.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0)))
+            crate::tf!("Sta pensando da {}", "Thinking for {}", crate::engine::span(d.turn.map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0)))
         };
         let installed: Vec<Value> = crate::acp::AGENTS.iter().filter(|a| d.available.contains(&a.id)).map(|a| json!({"id": a.id, "title": a.title, "login": a.login})).collect();
         let missing: Vec<Value> = crate::acp::AGENTS.iter().filter(|a| !d.available.contains(&a.id)).map(|a| json!({"id": a.id, "title": a.title, "login": a.login})).collect();
@@ -403,6 +403,7 @@ impl Core {
         json!({
             "version": state::VERSION,
             "revision": self.revision,
+            "lang": crate::lang::code(),
             "open": d.open,
             "minimized": d.minimized,
             "width": d.width,
@@ -442,7 +443,7 @@ impl Core {
             "toasts": toasts,
             "installed": installed,
             "missing": missing,
-            "commands": commands::COMMANDS.iter().map(|(n, a, w)| json!({"name": n, "args": a, "what": w})).collect::<Vec<_>>(),
+            "commands": commands::commands().iter().map(|(n, a, w)| json!({"name": n, "args": a, "what": w})).collect::<Vec<_>>(),
             "paths": {"support": state::support_dir().display().to_string(), "log": api::log_path().display().to_string()},
             "prefs": {
                 "api_agents": d.api_agents.iter().map(|a| json!({"id": a.id, "name": a.name, "protocol": a.protocol, "url": a.url, "model": a.model, "needs_key": a.needs_key, "key_state": f.keys.get(&a.id).cloned().unwrap_or_default()})).collect::<Vec<_>>(),
@@ -452,6 +453,7 @@ impl Core {
                 "default_steps": api::DEFAULT_STEPS,
                 "thinking_folded": d.thinking_folded,
                 "tshark_path": self.sh.prefs().tshark_path,
+                "language": self.sh.prefs().language,
                 "tshark": match &tools {
                     Ok(t) => json!({"ok": true, "version": t.version, "path": t.tshark.display().to_string(), "dumpcap": t.dumpcap.is_some(), "editcap": t.editcap.is_some(), "dftest": t.dftest.is_some()}),
                     Err(e) => json!({"ok": false, "error": e}),
@@ -560,7 +562,7 @@ impl Core {
             "undo" => {
                 let done = self.dock.undo_changes(&sh, n(v, "item"));
                 if done {
-                    self.toasts.push("Modifiche dell'agente annullate".into());
+                    self.toasts.push(crate::t!("Modifiche dell'agente annullate", "The agent's changes were undone").into());
                 }
                 json!({"ok": done})
             }
@@ -749,8 +751,18 @@ impl Core {
                         sh.relocate_tools();
                     }
                 }
+                if let Some(x) = v.get("language").and_then(Value::as_str) {
+                    let mut p = sh.prefs();
+                    p.language = if x == "it" || x == "en" { x.to_owned() } else { String::new() };
+                    crate::lang::set(&p.language);
+                }
                 self.dock.save(&sh);
                 ok
+            }
+            // The language Wireshark's window runs in: it decides while the preference is "system".
+            "locale" => {
+                crate::lang::set_host_locale(&s(v, "name"), &sh.prefs().language);
+                json!({"ok": true, "lang": crate::lang::code()})
             }
             "form_preset" => {
                 self.dock.form.use_preset(n(v, "index"));
@@ -797,11 +809,11 @@ impl Core {
                 let agents = self.dock.api_agents.clone();
                 let agent = self.dock.form.agent(&agents);
                 if agent.name.is_empty() || agent.url.is_empty() {
-                    self.dock.form.note = Some((false, "Servono un nome e l'indirizzo del servizio.".into()));
+                    self.dock.form.note = Some((false, crate::t!("Servono un nome e l'indirizzo del servizio.", "A name and the address of the service are needed.").into()));
                     return json!({"ok": false});
                 }
                 if agent.model.is_empty() {
-                    self.dock.form.note = Some((false, "Scegli il modello: «Prova» li elenca.".into()));
+                    self.dock.form.note = Some((false, crate::t!("Scegli il modello: «Prova» li elenca.", "Choose the model: «Check» lists them.").into()));
                     return json!({"ok": false});
                 }
                 if agent.needs_key && !self.dock.form.key.trim().is_empty() {
@@ -826,7 +838,7 @@ impl Core {
                 let id = s(v, "id");
                 let url = api::normalize_url(&s(v, "url"));
                 if url.is_empty() {
-                    self.dock.form.note = Some((false, "Serve l'indirizzo del servizio.".into()));
+                    self.dock.form.note = Some((false, crate::t!("Serve l'indirizzo del servizio.", "The address of the service is needed.").into()));
                     return json!({"ok": false});
                 }
                 let Some(a) = self.dock.api_agents.iter_mut().find(|a| a.id == id) else { return json!({"ok": false}) };
@@ -862,7 +874,7 @@ impl Core {
                 let id = s(v, "id");
                 let r = match keys::set(&id, &s(v, "key")) {
                     Ok(()) => {
-                        self.dock.form.note = Some((true, format!("Chiave salvata nel {}.", keys::place())));
+                        self.dock.form.note = Some((true, crate::tf!("Chiave salvata nel {}.", "Key saved in the {}.", keys::place())));
                         json!({"ok": true})
                     }
                     Err(e) => {
@@ -907,7 +919,7 @@ impl Core {
                 if p.is_file() {
                     crate::reveal(&p);
                 } else {
-                    self.toasts.push("Il registro dell'agente è ancora vuoto.".into());
+                    self.toasts.push(crate::t!("Il registro dell'agente è ancora vuoto.", "The agent's log is still empty.").into());
                 }
                 ok
             }
@@ -917,7 +929,7 @@ impl Core {
             }
             "save_file" => match sh.save(std::path::Path::new(&s(v, "path")), b(v, "only_displayed")) {
                 Ok(k) => {
-                    self.toasts.push(format!("Salvati {k} pacchetti in {}", s(v, "path")));
+                    self.toasts.push(crate::tf!("Salvati {k} pacchetti in {}", "Saved {k} packets to {}", s(v, "path")));
                     json!({"ok": true, "count": k})
                 }
                 Err(e) => {
@@ -939,7 +951,7 @@ impl Core {
     fn add_agent(&mut self, a: api::ApiAgent) -> Value {
         let id = format!("api:{}", a.id);
         let first = self.dock.api_agents.is_empty();
-        self.dock.form.note = Some((true, format!("Aggiunto «{}».", a.name)));
+        self.dock.form.note = Some((true, crate::tf!("Aggiunto «{}».", "Added «{}».", a.name)));
         self.dock.form.models_for = None;
         self.dock.form.open = false;
         self.dock.api_agents.push(a);

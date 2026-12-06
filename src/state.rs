@@ -132,6 +132,8 @@ pub struct Prefs {
     pub zoom: f32,
     /// Where tshark is, when the person set it by hand.
     pub tshark_path: String,
+    /// The language of the texts: "it", "en", or empty for the system's.
+    pub language: String,
 }
 
 impl Default for Prefs {
@@ -154,6 +156,7 @@ impl Default for Prefs {
             agent_thinking_folded: true,
             zoom: 1.0,
             tshark_path: String::new(),
+            language: String::new(),
         }
     }
 }
@@ -343,12 +346,16 @@ pub struct Shared {
 
 impl Shared {
     pub fn new(headless: bool) -> Arc<Shared> {
+        let prefs = if headless { Prefs::default() } else { Prefs::load() };
+        if !headless {
+            crate::lang::set(&prefs.language);
+        }
         Arc::new(Shared {
             store: Arc::new(Mutex::new(Store::default())),
             capture: Mutex::new(None),
             log: Mutex::new(Vec::new()),
             requests: Mutex::new(Vec::new()),
-            prefs: Mutex::new(if headless { Prefs::default() } else { Prefs::load() }),
+            prefs: Mutex::new(prefs),
             wake: Mutex::new(None),
             tools: Mutex::new(None),
             host: Mutex::new(None),
@@ -485,7 +492,7 @@ impl Shared {
             let hint = self.prefs().tshark_path.clone();
             *t = Some(tshark::locate(if hint.trim().is_empty() { None } else { Some(Path::new(hint.trim())) }));
         }
-        t.clone().unwrap_or_else(|| Err("tshark non trovato".into()))
+        t.clone().unwrap_or_else(|| Err(crate::t!("tshark non trovato", "tshark not found").into()))
     }
 
     /// Forget the tools found (after the person changed the path).
@@ -567,15 +574,15 @@ impl Shared {
     /// host, Wireshark opens it and the store follows.
     pub fn open(&self, path: &Path) -> Result<usize, String> {
         if !path.is_file() {
-            return Err(format!("Il file {} non esiste.", path.display()));
+            return Err(crate::tf!("Il file {} non esiste.", "The file {} does not exist.", path.display()));
         }
         if self.has_host() {
             if !self.host_has("openCaptureFile") {
-                return Err("Questa versione di Wireshark non lascia aprire un file al plugin: chiedi alla persona di aprirlo da File › Apri.".into());
+                return Err(crate::t!("Questa versione di Wireshark non lascia aprire un file al plugin: chiedi alla persona di aprirlo da File › Apri.", "This version of Wireshark does not let the plugin open a file: ask the person to open it from File › Open.").into());
             }
-            let r = self.host(json!({"action": "open_file", "path": path})).ok_or("Wireshark non ha risposto.")?;
+            let r = self.host(json!({"action": "open_file", "path": path})).ok_or(crate::t!("Wireshark non ha risposto.", "Wireshark did not answer."))?;
             if !r.get("ok").and_then(Value::as_bool).unwrap_or(false) {
-                return Err(r.get("error").and_then(Value::as_str).unwrap_or("Wireshark non ha aperto il file.").to_owned());
+                return Err(r.get("error").and_then(Value::as_str).unwrap_or(crate::t!("Wireshark non ha aperto il file.", "Wireshark did not open the file.")).to_owned());
             }
             for _ in 0..40 {
                 std::thread::sleep(std::time::Duration::from_millis(250));
@@ -660,9 +667,9 @@ impl Shared {
             let comments: Vec<(u32, String)> = st.marks.iter().filter_map(|(n, m)| m.comment.clone().map(|c| (*n, c))).collect();
             (st.file.clone(), st.filter.clone(), comments, st.rows.len(), st.displayed.len())
         };
-        let Some(file) = file else { return Err("Non ci sono pacchetti da salvare.".into()) };
+        let Some(file) = file else { return Err(crate::t!("Non ci sono pacchetti da salvare.", "There are no packets to save.").into()) };
         if n_all == 0 {
-            return Err("Non ci sono pacchetti da salvare.".into());
+            return Err(crate::t!("Non ci sono pacchetti da salvare.", "There are no packets to save.").into());
         }
         let n = if only_displayed {
             let f = filter.clone().unwrap_or_default();
@@ -691,7 +698,7 @@ impl Shared {
     pub fn start_capture(&self, opts: Options) -> Result<(), String> {
         if self.has_host() {
             if !self.host_has("actionCaptureStart") {
-                return Err("Questa versione di Wireshark non lascia avviare la cattura al plugin: chiedi alla persona di avviarla dal menu Cattura.".into());
+                return Err(crate::t!("Questa versione di Wireshark non lascia avviare la cattura al plugin: chiedi alla persona di avviarla dal menu Cattura.", "This version of Wireshark does not let the plugin start a capture: ask the person to start it from the Capture menu.").into());
             }
             // Wireshark accepts the request and may still not capture (no interface selected,
             // no permission to capture): say so instead of reporting a capture that isn't there.
@@ -706,9 +713,9 @@ impl Shared {
                     }
                     std::thread::sleep(std::time::Duration::from_millis(if cfg!(test) { 10 } else { 3000 }));
                 }
-                let r = self.host(json!({"action": "capture_start", "interface": opts.iface, "filter": opts.filter})).ok_or("Wireshark non ha risposto.")?;
+                let r = self.host(json!({"action": "capture_start", "interface": opts.iface, "filter": opts.filter})).ok_or(crate::t!("Wireshark non ha risposto.", "Wireshark did not answer."))?;
                 if !r.get("ok").and_then(Value::as_bool).unwrap_or(false) {
-                    return Err(r.get("error").and_then(Value::as_str).unwrap_or("Wireshark non ha avviato la cattura.").to_owned());
+                    return Err(r.get("error").and_then(Value::as_str).unwrap_or(crate::t!("Wireshark non ha avviato la cattura.", "Wireshark did not start the capture.")).to_owned());
                 }
                 for _ in 0..6 {
                     std::thread::sleep(std::time::Duration::from_millis(if cfg!(test) { 10 } else { 500 }));
@@ -722,7 +729,7 @@ impl Shared {
                 }
             }
             if !capturing {
-                return Err("Wireshark non ha avviato la cattura: l'interfaccia indicata non esiste, nessuna interfaccia è scelta in Wireshark, oppure mancano i permessi per catturare. Chiedi alla persona di avviarla dal menu Cattura.".into());
+                return Err(crate::t!("Wireshark non ha avviato la cattura: l'interfaccia indicata non esiste, nessuna interfaccia è scelta in Wireshark, oppure mancano i permessi per catturare. Chiedi alla persona di avviarla dal menu Cattura.", "Wireshark did not start the capture: the interface given does not exist, no interface is chosen in Wireshark, or the permissions to capture are missing. Ask the person to start it from the Capture menu.").into());
             }
             return Ok(());
         }
@@ -735,7 +742,7 @@ impl Shared {
             st.file = Some(cap.file.clone());
             st.source = format!("cattura su {}", opts.iface);
             st.capturing = true;
-            st.capture_note = "Cattura dal vivo in corso.".into();
+            st.capture_note = crate::t!("Cattura dal vivo in corso.", "Live capture running.").into();
         }
         *self.capture.lock().unwrap_or_else(|e| e.into_inner()) = Some(cap);
         if !self.headless {
@@ -897,12 +904,12 @@ impl Shared {
     /// Take over the capture the Lua bridge exported (its context file): the file, its label,
     /// the filter applied there and the selected packet.
     pub fn load_context(&self, path: &Path) -> Result<String, String> {
-        let text = std::fs::read_to_string(path).map_err(|e| format!("non riesco a leggere il contesto di Wireshark: {e}"))?;
-        let v: Value = serde_json::from_str(&text).map_err(|e| format!("contesto di Wireshark non valido: {e}"))?;
+        let text = std::fs::read_to_string(path).map_err(|e| crate::tf!("non riesco a leggere il contesto di Wireshark: {e}", "cannot read Wireshark's context: {e}"))?;
+        let v: Value = serde_json::from_str(&text).map_err(|e| crate::tf!("contesto di Wireshark non valido: {e}", "Wireshark's context is not valid: {e}"))?;
         let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
         let capture = s("capture");
         let ctx = WsContext {
-            name: if s("name").is_empty() { "Cattura Wireshark".into() } else { s("name") },
+            name: if s("name").is_empty() { crate::t!("Cattura Wireshark", "Wireshark capture").into() } else { s("name") },
             filter: s("filter"),
             selected: v.get("selected").and_then(Value::as_u64).map(|n| n as u32),
             count: v.get("count").and_then(Value::as_u64).unwrap_or(0),
@@ -911,7 +918,7 @@ impl Shared {
         let mut summary;
         if !capture.is_empty() && Path::new(&capture).is_file() {
             let n = self.open(Path::new(&capture))?;
-            summary = format!("Da Wireshark: {} ({n} pacchetti)", ctx.name);
+            summary = crate::tf!("Da Wireshark: {} ({n} pacchetti)", "From Wireshark: {} ({n} packets)", ctx.name);
             {
                 let mut st = self.st();
                 st.source = ctx.name.clone();
@@ -919,7 +926,7 @@ impl Shared {
             }
             if !ctx.filter.trim().is_empty() {
                 if let Ok(k) = self.apply_filter(&ctx.filter) {
-                    summary.push_str(&format!(", filtro «{}»: {k} mostrati", ctx.filter));
+                    summary.push_str(&crate::tf!(", filtro «{}»: {k} mostrati", ", filter «{}»: {k} shown", ctx.filter));
                 }
             }
             if let Some(sel) = ctx.selected {
@@ -927,7 +934,7 @@ impl Shared {
                 summary.push_str(&format!(", pacchetto {sel} selezionato"));
             }
         } else {
-            summary = format!("Wireshark non ha esportato i pacchetti ({}).", if capture.is_empty() { "nessun file" } else { "file mancante" });
+            summary = crate::tf!("Wireshark non ha esportato i pacchetti ({}).", "Wireshark did not export the packets ({}).", if capture.is_empty() { crate::t!("nessun file", "no file") } else { crate::t!("file mancante", "file missing") });
             let mut st = self.st();
             st.wireshark = Some(ctx);
             st.generation += 1;

@@ -343,7 +343,7 @@ static QWidget *userBubble(const QJsonObject &it, int index, const WoaSend &, QL
     fh->addStretch();
     auto *ago = label(it.value("ago").toString(), SMALL, FAINT, 400, false);
     agoLabels.append({index, ago});
-    auto *copy = smallButton("Copia messaggio");
+    auto *copy = smallButton(WT("Copia messaggio", "Copy message"));
     QString text = it.value("text").toString();
     QObject::connect(copy, &QPushButton::clicked, [text] { QApplication::clipboard()->setText(text); });
     fh->addWidget(ago);
@@ -372,7 +372,7 @@ static QWidget *textItem(const QJsonObject &it, int index, const WoaSend &, QLis
         auto *fh = new QHBoxLayout(foot);
         fh->setContentsMargins(0, 0, 0, 0);
         fh->setSpacing(6);
-        auto *copy = smallButton("Copia messaggio");
+        auto *copy = smallButton(WT("Copia messaggio", "Copy message"));
         QString text = it.value("text").toString();
         QObject::connect(copy, &QPushButton::clicked, [text] { QApplication::clipboard()->setText(text); });
         auto *ago = label(it.value("ago").toString(), SMALL, FAINT, 400, false);
@@ -397,7 +397,7 @@ static QWidget *thoughtItem(const QJsonObject &it, int index, const WoaSend &sen
     bool open = !it.value("folded").toBool(true) || live;
     auto *head = new QToolButton;
     head->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-    head->setText(live ? "Sta ragionando…" : "Ragionamento");
+    head->setText(live ? WT("Sta ragionando…", "Thinking…") : WT("Ragionamento", "Reasoning"));
     head->setFont(plex(CAPTION));
     head->setStyleSheet("color:" + QString(DIM) + "; background: transparent; border: none; padding: 0 4px;");
     head->setCursor(Qt::PointingHandCursor);
@@ -430,7 +430,7 @@ static QWidget *planCard(const QJsonObject &it)
     auto *head = new QWidget;
     auto *hh = new QHBoxLayout(head);
     hh->setContentsMargins(0, 0, 0, 0);
-    hh->addWidget(label("Piano", LABEL, INK, 600, false));
+    hh->addWidget(label(WT("Piano", "Plan"), LABEL, INK, 600, false));
     hh->addStretch();
     hh->addWidget(label(QString("%1 di %2").arg(done).arg(steps.size()), SMALL, DIM, 400, false));
     v->addWidget(head);
@@ -476,19 +476,19 @@ static QWidget *doneItem(const QJsonObject &it, int index, const WoaSend &send)
         auto *h = new QHBoxLayout(row);
         h->setContentsMargins(0, 0, 0, 0);
         h->setSpacing(6);
-        h->addWidget(label(QString("Modifiche: %1, un solo passo di annullamento").arg(changes), CAPTION, DIM, 400, false), 1);
+        h->addWidget(label(QString(WT("Modifiche: %1, un solo passo di annullamento", "Changes: %1, a single undo step")).arg(changes), CAPTION, DIM, 400, false), 1);
         if (it.value("undone").toBool()) {
             h->addWidget(label("(annullate)", CAPTION, FAINT, 400, false));
         } else {
-            auto *b = button("Annulla queste modifiche");
+            auto *b = button(WT("Annulla queste modifiche", "Undo these changes"));
             b->setEnabled(it.value("undoable").toBool());
-            b->setToolTip("Annulla queste modifiche: rimette la finestra com'era prima di questo messaggio (file o cattura, filtro, segni e commenti, selezione)");
+            b->setToolTip(WT("Annulla queste modifiche: rimette la finestra com'era prima di questo messaggio (file o cattura, filtro, segni e commenti, selezione)", "Undo these changes: puts the window back as it was before this message (file or capture, filter, marks and comments, selection)"));
             QObject::connect(b, &QPushButton::clicked, [send, index] { send(QJsonObject{{"cmd", "undo"}, {"item", index}}); });
             h->addWidget(b);
         }
         v->addWidget(row);
     }
-    QString line = it.value("answered").toBool() ? "Risposto in " + it.value("secs").toString() : "Terminato dopo " + it.value("secs").toString();
+    QString line = it.value("answered").toBool() ? WT("Risposto in ", "Answered in ") + it.value("secs").toString() : WT("Terminato dopo ", "Ended after ") + it.value("secs").toString();
     double cost = it.value("cost").toDouble();
     if (cost > 0) {
         line += QString(" · %1 $").arg(cost, 0, 'f', 4);
@@ -510,7 +510,7 @@ static QWidget *permCard(const QJsonObject &it, int index, const WoaSend &send)
     hh->setContentsMargins(10, 8, 10, 8);
     hh->setSpacing(6);
     hh->addWidget(new WoaGlyph("shield", 16, QColor(SELECTED_INK)), 0, Qt::AlignTop);
-    hh->addWidget(label("Consentire questa azione all'agente?", LABEL, INK, 600), 1);
+    hh->addWidget(label(WT("Consentire questa azione all'agente?", "Allow the agent to do this?"), LABEL, INK, 600), 1);
     v->addWidget(head);
     auto *body = new QWidget;
     auto *bv = new QVBoxLayout(body);
@@ -536,10 +536,10 @@ static QWidget *permCard(const QJsonObject &it, int index, const WoaSend &send)
         auto *rh = new QHBoxLayout(row);
         rh->setContentsMargins(0, 0, 0, 0);
         rh->setSpacing(6);
-        auto *deny = button("Nega");
-        auto *always = button("Consenti sempre");
-        always->setToolTip("Non chiede più per questo strumento (Preferenze › Assistente › Sempre consentito)");
-        auto *once = button("Consenti una volta", true);
+        auto *deny = button(WT("Nega", "Deny"));
+        auto *always = button(WT("Consenti sempre", "Always allow"));
+        always->setToolTip(WT("Non chiede più per questo strumento (Preferenze › Assistente › Sempre consentito)", "Stops asking for this tool (Preferences › Assistant › Always allowed)"));
+        auto *once = button(WT("Consenti una volta", "Allow once"), true);
         QObject::connect(deny, &QPushButton::clicked, [send, index] { send(QJsonObject{{"cmd", "answer"}, {"item", index}, {"decision", "deny"}}); });
         QObject::connect(always, &QPushButton::clicked, [send, index] { send(QJsonObject{{"cmd", "answer"}, {"item", index}, {"decision", "always"}}); });
         QObject::connect(once, &QPushButton::clicked, [send, index] { send(QJsonObject{{"cmd", "answer"}, {"item", index}, {"decision", "once"}}); });
@@ -588,7 +588,7 @@ static QWidget *toolRow(const QJsonObject &it, int index, const WoaSend &send, Q
     auto *word = label(it.value("word").toString(), CAPTION, color, 400, false);
     word->setTextInteractionFlags(Qt::NoTextInteraction);
     rh->addWidget(word);
-    auto *details = label("Dettagli", CAPTION, DIM, 400, false);
+    auto *details = label(WT("Dettagli", "Details"), CAPTION, DIM, 400, false);
     details->setTextInteractionFlags(Qt::NoTextInteraction);
     rh->addWidget(details);
     auto *chev = new WoaGlyph(open ? "chevron-down" : "chevron-right", 14, QColor(DIM));
@@ -620,14 +620,14 @@ static QWidget *toolRow(const QJsonObject &it, int index, const WoaSend &send, Q
         QString args = it.value("args").toString();
         QString result = it.value("result").toString();
         if (!args.trimmed().isEmpty()) {
-            dv->addWidget(label("Argomenti", SMALL, DIM, 600, false));
+            dv->addWidget(label(WT("Argomenti", "Arguments"), SMALL, DIM, 600, false));
             dv->addWidget(box(args));
         }
         if (!result.trimmed().isEmpty()) {
-            dv->addWidget(label("Risultato", SMALL, DIM, 600, false));
+            dv->addWidget(label(WT("Risultato", "Result"), SMALL, DIM, 600, false));
             dv->addWidget(box(result));
         } else if (state == "pending" || state == "running") {
-            dv->addWidget(label("In attesa del risultato…", SMALL, FAINT, 400, false));
+            dv->addWidget(label(WT("In attesa del risultato…", "Waiting for the result…"), SMALL, FAINT, 400, false));
         }
         v->addWidget(detail);
     }
@@ -678,18 +678,18 @@ QWidget *buildQueued(const QJsonObject &q, int index, bool stopped, const QJsonO
     auto *hh = new QHBoxLayout(head);
     hh->setContentsMargins(0, 0, 0, 0);
     hh->setSpacing(6);
-    hh->addWidget(label("In coda", CAPTION, ACCENT, 600, false));
+    hh->addWidget(label(WT("In coda", "Queued"), CAPTION, ACCENT, 600, false));
     if (stopped) {
-        hh->addWidget(label("arrestato, non inviato", SMALL, FAINT, 400, false));
+        hh->addWidget(label(WT("arrestato, non inviato", "stopped, not sent"), SMALL, FAINT, 400, false));
     }
     hh->addStretch();
     if (!isEditing) {
-        auto *edit = button("Modifica");
+        auto *edit = button(WT("Modifica", "Edit"));
         QObject::connect(edit, &QPushButton::clicked, [send, index] { send(QJsonObject{{"cmd", "queue_edit"}, {"index", index}}); });
         hh->addWidget(edit);
     }
     auto *x = button("×");
-    x->setToolTip("Togli dalla coda");
+    x->setToolTip(WT("Togli dalla coda", "Remove from the queue"));
     QObject::connect(x, &QPushButton::clicked, [send, index] { send(QJsonObject{{"cmd", "queue_remove"}, {"index", index}}); });
     hh->addWidget(x);
     v->addWidget(head);
@@ -703,8 +703,8 @@ QWidget *buildQueued(const QJsonObject &q, int index, bool stopped, const QJsonO
         auto *row = new QWidget;
         auto *rh = new QHBoxLayout(row);
         rh->setContentsMargins(0, 0, 0, 0);
-        auto *save = button("Salva", true);
-        auto *cancel = button("Annulla");
+        auto *save = button(WT("Salva", "Save"), true);
+        auto *cancel = button(WT("Annulla", "Cancel"));
         QObject::connect(save, &QPushButton::clicked, [send, index, e] { send(QJsonObject{{"cmd", "queue_save"}, {"index", index}, {"text", e->toPlainText()}}); });
         QObject::connect(cancel, &QPushButton::clicked, [send] { send(QJsonObject{{"cmd", "queue_cancel"}}); });
         rh->addWidget(save);

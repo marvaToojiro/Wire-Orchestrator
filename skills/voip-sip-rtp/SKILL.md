@@ -1,57 +1,57 @@
 ---
 name: voip-sip-rtp
-description: "Analizza una chiamata VoIP nella cattura (segnalazione SIP, SDP e audio RTP). Usala quando la persona dice «la chiamata non parte», «cade dopo pochi secondi», «sento solo io / mi sentono ma non sento», «audio a scatti», «errore SIP 4xx/5xx», «il telefono non si registra»."
+description: "Analyses a VoIP call in the capture (SIP signalling, SDP and RTP audio). Use it when the person says «the call does not start», «it drops after a few seconds», «only I can hear / they hear me but I do not», «choppy audio», «SIP 4xx/5xx error», «the phone does not register»."
 ---
 
-## Quando usarla
-Quando nella cattura ci sono SIP o RTP e la domanda riguarda una chiamata: non si stabilisce, cade, ha audio in una sola direzione o audio di cattiva qualità.
-Non serve per altri sistemi di telefonia (H.323, Skinny, WebRTC nel browser) né per ascoltare l'audio: l'agente non può riprodurlo.
+## When to use it
+When the capture holds SIP or RTP and the question is about a call: it is not established, it drops, it has audio in one direction only or poor audio.
+It is not for other telephony systems (H.323, Skinny, WebRTC in the browser) nor for listening to the audio: the agent cannot play it.
 
-## Procedura
-1. `wire_protocol_hierarchy`: controlla che ci siano `sip`, `sdp`, `rtp`, `rtcp`. Se c'è SIP ma niente RTP, o molto UDP «data», vai al passo 9.
-2. `wire_stats {kind: "sip"}`: conta richieste e risposte per metodo e per codice. Annota i codici 4xx, 5xx, 6xx e quante ritrasmissioni ci sono.
-3. `wire_fields {fields: ["sip.Call-ID", "sip.from.user", "sip.to.user"], filter: "sip.Method == \"INVITE\"", group: true}`: elenca le chiamate. Scegli quella da studiare e filtra con `sip.Call-ID == "…"`.
-4. `wire_packets {filter: "sip.Call-ID == \"…\""}`: leggi il dialogo in ordine. Una chiamata sana è INVITE → 100 Trying → 180 o 183 → 200 OK → ACK → (audio) → BYE → 200 OK. Guarda dove si ferma.
-5. Se c'è un errore: `wire_fields {fields: ["sip.Status-Code", "sip.CSeq.method", "sip.Reason", "sip.Warning"], filter: "sip.Status-Code >= 400", group: true}`. Poi `wire_packet` sulla risposta per leggere chi l'ha mandata.
-6. Ritrasmissioni: `wire_packets {filter: "sip.resend == 1"}`. Su UDP una richiesta senza risposta viene ripetuta dopo 0,5 s, poi 1 s, 2 s, 4 s. Un INVITE ripetuto senza nemmeno un 100 vuol dire che l'altra parte non riceve o non risponde.
-7. SDP: `wire_fields {fields: ["sip.Method", "sip.Status-Code", "ip.src", "sdp.connection_info.address", "sdp.media.port", "sdp.media.format", "sdp.media_attr"], filter: "sdp && sip.Call-ID == \"…\""}`. Per ogni lato annota indirizzo, porta, codec e direzione (`sendrecv`, `sendonly`, `recvonly`, `inactive`). Confronta `sdp.connection_info.address` con `ip.src` dello stesso pacchetto.
-8. `wire_stats {kind: "rtp"}`: un flusso per direzione. Per ognuno leggi pacchetti, persi (%), jitter massimo e medio. Controlla che indirizzi e porte siano quelli dell'SDP. Con `wire_conversations {layer: "udp"}` verifica pacchetti e durata nei due versi.
-9. RTP non riconosciuto: se manca la segnalazione, Wireshark mostra solo UDP. Chiedi alla persona: clic destro su un pacchetto › «Decodifica come…» › RTP per quella porta; oppure Analizza › Protocolli abilitati › attiva `rtp_udp`. Poi ripeti il passo 8.
-10. Per i dettagli per pacchetto chiedi alla persona di aprire Telefonia › Chiamate VoIP (elenco e diagramma della chiamata) o Telefonia › RTP › Flussi RTP › Analizza. Segna le prove con `wire_mark` (errore SIP, SDP con indirizzo privato, primo pacchetto RTP di ogni verso).
+## Procedure
+1. `wire_protocol_hierarchy`: check that `sip`, `sdp`, `rtp`, `rtcp` are there. If there is SIP but no RTP, or a lot of UDP «data», go to step 9.
+2. `wire_stats {kind: "sip"}`: count requests and responses per method and per code. Note the 4xx, 5xx, 6xx codes and how many retransmissions there are.
+3. `wire_fields {fields: ["sip.Call-ID", "sip.from.user", "sip.to.user"], filter: "sip.Method == \"INVITE\"", group: true}`: list the calls. Pick the one to study and filter with `sip.Call-ID == "…"`.
+4. `wire_packets {filter: "sip.Call-ID == \"…\""}`: read the dialogue in order. A healthy call is INVITE → 100 Trying → 180 or 183 → 200 OK → ACK → (audio) → BYE → 200 OK. See where it stops.
+5. If there is an error: `wire_fields {fields: ["sip.Status-Code", "sip.CSeq.method", "sip.Reason", "sip.Warning"], filter: "sip.Status-Code >= 400", group: true}`. Then `wire_packet` on the response to read who sent it.
+6. Retransmissions: `wire_packets {filter: "sip.resend == 1"}`. Over UDP a request without a response is repeated after 0.5 s, then 1 s, 2 s, 4 s. An INVITE repeated without even a 100 means the other side does not receive or does not answer.
+7. SDP: `wire_fields {fields: ["sip.Method", "sip.Status-Code", "ip.src", "sdp.connection_info.address", "sdp.media.port", "sdp.media.format", "sdp.media_attr"], filter: "sdp && sip.Call-ID == \"…\""}`. For each side note address, port, codec and direction (`sendrecv`, `sendonly`, `recvonly`, `inactive`). Compare `sdp.connection_info.address` with the `ip.src` of the same packet.
+8. `wire_stats {kind: "rtp"}`: one stream per direction. For each read packets, lost (%), maximum and mean jitter. Check that addresses and ports are those of the SDP. With `wire_conversations {layer: "udp"}` check packets and duration in both directions.
+9. RTP not recognised: if the signalling is missing, Wireshark shows only UDP. Ask the person: right-click a packet › «Decode As…» › RTP for that port; or Analyze › Enabled Protocols › turn on `rtp_udp`. Then repeat step 8.
+10. For per-packet detail ask the person to open Telephony › VoIP Calls (list and call diagram) or Telephony › RTP › RTP Streams › Analyze. Mark the evidence with `wire_mark` (SIP error, SDP with a private address, first RTP packet of each direction).
 
-## Filtri e campi
-- `sip.Method == "INVITE"`, `sip.Method == "REGISTER"`, `sip.Method == "BYE" || sip.Method == "CANCEL"` — richieste per tipo.
-- `sip.Status-Code >= 400` — tutte le risposte di errore. `sip.Status-Code == 401 || sip.Status-Code == 407` — richiesta di credenziali.
-- `sip.Status-Code == 200 && sip.CSeq.method == "INVITE"` — risposta alla chiamata.
-- `sip.Call-ID`, `sip.from.user`, `sip.to.user`, `sip.Contact`, `sip.Via`, `sip.User-Agent` — chi chiama chi, e per dove passa.
-- `sip.resend == 1` — messaggi ripetuti. `sip.response-time`, `sip.release-time` — tempi in ms calcolati da Wireshark.
-- `sip.Reason`, `sip.Warning` — motivo in chiaro, quando il server lo dà.
-- `sdp.connection_info.address`, `sdp.media.port`, `sdp.media.media == "audio"`, `sdp.media.format`, `sdp.mime.type` — dove e con che codec andrà l'audio.
-- `sdp.media_attr contains "sendonly"`, `sdp.media_attr contains "inactive"` — attesa o audio spento. `sdp.media.port == 0` — flusso rifiutato.
-- `rtp.ssrc`, `rtp.seq`, `rtp.p_type`, `rtp.marker == 1`, `rtp.setup-frame` — flusso, sequenza, codec, pacchetto SIP che l'ha annunciato.
-- `rtcp.ssrc.fraction > 0`, `rtcp.ssrc.jitter`, `rtcp.ssrc.cum_nr` — perdita e jitter riferiti dal ricevente. `rtpevent` — toni DTMF.
-- `stun`, `icmp.type == 3 && icmp.code == 3` — tentativi di attraversare il NAT; porta di destinazione chiusa.
+## Filters and fields
+- `sip.Method == "INVITE"`, `sip.Method == "REGISTER"`, `sip.Method == "BYE" || sip.Method == "CANCEL"` — requests by type.
+- `sip.Status-Code >= 400` — all the error responses. `sip.Status-Code == 401 || sip.Status-Code == 407` — request for credentials.
+- `sip.Status-Code == 200 && sip.CSeq.method == "INVITE"` — answer to the call.
+- `sip.Call-ID`, `sip.from.user`, `sip.to.user`, `sip.Contact`, `sip.Via`, `sip.User-Agent` — who calls whom, and through where.
+- `sip.resend == 1` — repeated messages. `sip.response-time`, `sip.release-time` — times in ms computed by Wireshark.
+- `sip.Reason`, `sip.Warning` — reason in clear, when the server gives it.
+- `sdp.connection_info.address`, `sdp.media.port`, `sdp.media.media == "audio"`, `sdp.media.format`, `sdp.mime.type` — where and with which codec the audio will go.
+- `sdp.media_attr contains "sendonly"`, `sdp.media_attr contains "inactive"` — hold or audio off. `sdp.media.port == 0` — stream refused.
+- `rtp.ssrc`, `rtp.seq`, `rtp.p_type`, `rtp.marker == 1`, `rtp.setup-frame` — stream, sequence, codec, SIP packet that announced it.
+- `rtcp.ssrc.fraction > 0`, `rtcp.ssrc.jitter`, `rtcp.ssrc.cum_nr` — loss and jitter reported by the receiver. `rtpevent` — DTMF tones.
+- `stun`, `icmp.type == 3 && icmp.code == 3` — attempts to cross the NAT; destination port closed.
 
-## Come leggere i risultati
-- Codici: 401/407 seguiti da una nuova richiesta sono normali (autenticazione). 403 = rifiutato; 404 = numero o utente inesistente; 408 = nessuna risposta in tempo; 480 = non raggiungibile ora; 486 = occupato; 487 = chiamata annullata dal chiamante (segue un CANCEL); 488 = nessun codec in comune (confronta gli SDP); 503 = servizio non disponibile.
-- Audio in una sola direzione: di solito l'SDP di un lato annuncia un indirizzo privato (10.x, 172.16–31.x, 192.168.x) diverso dall'`ip.src` pubblico. L'altro lato manda l'audio a un indirizzo irraggiungibile. Altre cause: firewall che blocca le porte RTP, SDP modificato da un router (SIP ALG), direzione `sendonly`/`inactive`.
-- Se manca l'audio di chi chiama, guarda l'SDP nell'INVITE; se manca quello di chi risponde, l'SDP nel 200 OK.
-- Chiamata che cade dopo circa 30 s: spesso l'ACK non arriva e il 200 OK viene ripetuto finché scade il tempo.
-- Qualità: perdita sopra l'1 % si sente; jitter sopra 30 ms è un problema; il ritardo in un verso dovrebbe stare sotto 150 ms. Salti di `rtp.seq` = pacchetti persi o fuori ordine.
+## Reading the results
+- Codes: 401/407 followed by a new request are normal (authentication). 403 = refused; 404 = number or user does not exist; 408 = no response in time; 480 = not reachable now; 486 = busy; 487 = call cancelled by the caller (a CANCEL follows); 488 = no codec in common (compare the SDPs); 503 = service unavailable.
+- Audio in one direction only: usually the SDP of one side announces a private address (10.x, 172.16–31.x, 192.168.x) different from the public `ip.src`. The other side sends the audio to an unreachable address. Other causes: a firewall blocking the RTP ports, SDP modified by a router (SIP ALG), direction `sendonly`/`inactive`.
+- If the caller's audio is missing, look at the SDP in the INVITE; if the answerer's is missing, at the SDP in the 200 OK.
+- Call dropping after about 30 s: often the ACK does not arrive and the 200 OK is repeated until the time runs out.
+- Quality: loss above 1 % is audible; jitter above 30 ms is a problem; one-way delay should stay under 150 ms. Jumps of `rtp.seq` = packets lost or out of order.
 
-## Falsi positivi e limiti
-- Un solo flusso RTP può essere normale: chiamata in attesa, annuncio registrato, soppressione del silenzio.
-- La perdita misurata vale per il punto di cattura. Se catturi vicino a chi trasmette vedi poca perdita anche se a destinazione è alta: usa i rapporti RTCP del ricevente.
-- Con tipi di payload dinamici (96–127) il jitter è calcolabile solo se l'SDP dichiara il codec.
-- SIP su TLS (porta 5061) e SRTP non sono leggibili: di SRTP restano contatori e sequenze, non l'audio.
-- `c=0.0.0.0` è il vecchio modo di mettere in attesa, non un errore.
-- Password e intestazioni di autenticazione arrivano oscurate: riporta solo che ci sono.
+## False positives and limits
+- A single RTP stream can be normal: call on hold, recorded announcement, silence suppression.
+- The measured loss holds for the capture point. If you capture near the transmitter you see little loss even if it is high at the destination: use the receiver's RTCP reports.
+- With dynamic payload types (96–127) the jitter can be computed only if the SDP declares the codec.
+- SIP over TLS (port 5061) and SRTP are not readable: of SRTP only counters and sequences remain, not the audio.
+- `c=0.0.0.0` is the old way of putting on hold, not an error.
+- Passwords and authentication headers arrive redacted: report only that they are there.
 
-## Fonti
-- https://www.rfc-editor.org/rfc/rfc3261 — dialogo INVITE/ACK/BYE, codici di risposta, tempi di ritrasmissione
-- https://www.rfc-editor.org/rfc/rfc3264 — offerta/risposta SDP, direzioni, porta 0, 0.0.0.0
-- https://www.wireshark.org/docs/wsug_html_chunked/ChTelRTP.html — finestre Flussi RTP e Analisi del flusso
-- https://wiki.wireshark.org/RTP_statistics — come Wireshark calcola jitter e delta; «Decodifica come» RTP
-- https://ask.wireshark.org/questions/50795/wireshark-2-missing-option-to-try-to-decode-rtp-outside-of-conversation — euristica `rtp_udp` in Protocolli abilitati
-- https://blog.opensips.org/2023/07/06/troubleshooting-one-way-audio-calls/ — ordine dei controlli per l'audio in una sola direzione
-- https://cisco.com/en/US/docs/ios/solutions_docs/qos_solutions/QoSVoIP/QoSVoIP.html — soglie di perdita e ritardo (ITU G.114)
+## Sources
+- https://www.rfc-editor.org/rfc/rfc3261 — INVITE/ACK/BYE dialogue, response codes, retransmission timing
+- https://www.rfc-editor.org/rfc/rfc3264 — SDP offer/answer, directions, port 0, 0.0.0.0
+- https://www.wireshark.org/docs/wsug_html_chunked/ChTelRTP.html — the RTP Streams and Stream Analysis windows
+- https://wiki.wireshark.org/RTP_statistics — how Wireshark computes jitter and delta; «Decode As» RTP
+- https://ask.wireshark.org/questions/50795/wireshark-2-missing-option-to-try-to-decode-rtp-outside-of-conversation — the `rtp_udp` heuristic in Enabled Protocols
+- https://blog.opensips.org/2023/07/06/troubleshooting-one-way-audio-calls/ — order of the checks for one-way audio
+- https://cisco.com/en/US/docs/ios/solutions_docs/qos_solutions/QoSVoIP/QoSVoIP.html — loss and delay thresholds (ITU G.114)

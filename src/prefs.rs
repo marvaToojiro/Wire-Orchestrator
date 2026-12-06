@@ -37,8 +37,8 @@ pub fn settings_window(app: &mut App, ctx: &egui::Context) {
     }
     let sh = app.sh.clone();
     if app.dock.draft.is_none() {
-        let tp = sh.prefs().tshark_path.clone();
-        app.dock.draft = Some(Draft::of(&app.dock, &tp));
+        let (tp, lang) = { let p = sh.prefs(); (p.tshark_path.clone(), p.language.clone()) };
+        app.dock.draft = Some(Draft::of(&app.dock, &tp, &lang));
     }
     if app.dock.form.keys.len() != app.dock.api_agents.len() {
         let agents = app.dock.api_agents.clone();
@@ -73,9 +73,9 @@ pub fn settings_window(app: &mut App, ctx: &egui::Context) {
             hui.spacing_mut().item_spacing.x = 8.0;
             let (g, _) = hui.allocate_exact_size(vec2(20.0, 20.0), Sense::hover());
             w::paint_glyph(hui.painter(), g, Glyph::Gear, ACCENT);
-            hui.label(RichText::new("Preferenze").font(plex_semibold(15.0)).color(INK));
+            hui.label(RichText::new(crate::t!("Preferenze", "Preferences")).font(plex_semibold(15.0)).color(INK));
             hui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if w::glyph_button(ui, Glyph::Close, "Chiudi (Esc)").clicked() {
+                if w::glyph_button(ui, Glyph::Close, crate::t!("Chiudi (Esc)", "Close (Esc)")).clicked() {
                     asked.close = true;
                 }
                 egui::Frame::NONE.fill(FIELD).stroke(Stroke::new(1.0, FIELD_LINE)).corner_radius(6).inner_margin(Margin { left: 6, right: 8, top: 1, bottom: 1 }).show(ui, |ui| {
@@ -83,7 +83,7 @@ pub fn settings_window(app: &mut App, ctx: &egui::Context) {
                         ui.spacing_mut().item_spacing.x = 4.0;
                         let (g, _) = ui.allocate_exact_size(vec2(18.0, 24.0), Sense::hover());
                         w::paint_glyph(ui.painter(), g, Glyph::Search, DIM);
-                        ui.add(egui::TextEdit::singleline(&mut search).frame(egui::Frame::NONE).desired_width(200.0).font(plex(LABEL)).hint_text(RichText::new("Cerca nelle impostazioni").color(FAINT)));
+                        ui.add(egui::TextEdit::singleline(&mut search).frame(egui::Frame::NONE).desired_width(200.0).font(plex(LABEL)).hint_text(RichText::new(crate::t!("Cerca nelle impostazioni", "Search the settings")).color(FAINT)));
                     });
                 });
             });
@@ -93,14 +93,14 @@ pub fn settings_window(app: &mut App, ctx: &egui::Context) {
 
         {
             let mut sui = ui.new_child(UiBuilder::new().max_rect(side.shrink2(vec2(12.0, 14.0))).layout(Layout::top_down(Align::Min)));
-            sui.label(RichText::new("ESTENDI").font(plex_semibold(CAPTION)).color(DIM));
+            sui.label(RichText::new(crate::t!("ESTENDI", "EXTEND")).font(plex_semibold(CAPTION)).color(DIM));
             sui.add_space(6.0);
             let width = sui.available_width();
             let (r, _) = sui.allocate_exact_size(vec2(width, 32.0), Sense::hover());
             let sp = sui.painter();
             sp.rect_filled(r, 6.0, ACCENT_SOFT);
             w::sparkle(sp, Rect::from_center_size(pos2(r.left() + 18.0, r.center().y), vec2(16.0, 16.0)), SELECTED_INK);
-            sp.text(pos2(r.left() + 36.0, r.center().y), egui::Align2::LEFT_CENTER, "Assistente", plex_semibold(13.0), SELECTED_INK);
+            sp.text(pos2(r.left() + 36.0, r.center().y), egui::Align2::LEFT_CENTER, crate::t!("Assistente", "Assistant"), plex_semibold(13.0), SELECTED_INK);
         }
 
         {
@@ -117,20 +117,20 @@ pub fn settings_window(app: &mut App, ctx: &egui::Context) {
 
         {
             let mut fui = ui.new_child(UiBuilder::new().max_rect(foot.shrink2(vec2(14.0, 0.0))).layout(Layout::left_to_right(Align::Center)));
-            if w::button(&mut fui, "Ripristina i valori predefiniti della pagina").clicked() {
+            if w::button(&mut fui, crate::t!("Ripristina i valori predefiniti della pagina", "Restore the page's default values")).clicked() {
                 asked.reset = true;
             }
-            let tp = app.sh.prefs().tshark_path.clone();
-            let changed = app.dock.draft.as_ref().is_some_and(|d| *d != Draft::of(&app.dock, &tp));
+            let (tp, lang) = { let p = app.sh.prefs(); (p.tshark_path.clone(), p.language.clone()) };
+            let changed = app.dock.draft.as_ref().is_some_and(|d| *d != Draft::of(&app.dock, &tp, &lang));
             fui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 if w::primary_button(ui, "  OK  ").clicked() {
                     asked.ok = true;
                 }
-                if w::button_enabled(ui, changed, "Applica").clicked() {
+                if w::button_enabled(ui, changed, crate::t!("Applica", "Apply")).clicked() {
                     asked.apply = true;
                 }
-                if w::button(ui, "Annulla").clicked() {
+                if w::button(ui, crate::t!("Annulla", "Cancel")).clicked() {
                     asked.close = true;
                 }
             });
@@ -147,7 +147,7 @@ fn poll_checks(app: &mut App, ctx: &egui::Context) {
         match rx.try_recv() {
             Ok(Ok(models)) => {
                 let n = models.len();
-                app.dock.form.note = Some((true, if n == 0 { "Il servizio risponde, ma non elenca modelli da chat.".into() } else { if n == 1 { "Il servizio risponde: 1 modello.".into() } else { format!("Il servizio risponde: {n} modelli.") } }));
+                app.dock.form.note = Some((true, if n == 0 { crate::t!("Il servizio risponde, ma non elenca modelli da chat.", "The service answers, but lists no chat models.").into() } else { if n == 1 { crate::t!("Il servizio risponde: 1 modello.", "The service answers: 1 model.").into() } else { crate::tf!("Il servizio risponde: {n} modelli.", "The service answers: {n} models.") } }));
                 if who.is_none() && app.dock.form.model.trim().is_empty() {
                     app.dock.form.model = models.first().map(|m| m.0.clone()).unwrap_or_default();
                 }
@@ -159,7 +159,7 @@ fn poll_checks(app: &mut App, ctx: &egui::Context) {
                 app.dock.form.checking = Some((who, rx));
                 ctx.request_repaint_after(std::time::Duration::from_millis(200));
             }
-            Err(_) => app.dock.form.note = Some((false, "Verifica non riuscita.".into())),
+            Err(_) => app.dock.form.note = Some((false, crate::t!("Verifica non riuscita.", "Check failed.").into())),
         }
     }
     if let Some(rx) = app.dock.form.local.take() {
@@ -192,24 +192,38 @@ fn section(ui: &mut Ui, key: &str, title: &str, count: Option<usize>, default_op
 
 /// The «Assistente» page.
 fn page(app: &mut App, ui: &mut Ui, query: &str, asked: &mut Asked) {
-    ui.label(RichText::new("Assistente").font(plex_semibold(22.0)).color(INK));
-    ui.label(RichText::new("Agenti, permessi e modo in cui appare il loro lavoro.").font(plex(LABEL)).color(DIM));
+    ui.label(RichText::new(crate::t!("Assistente", "Assistant")).font(plex_semibold(22.0)).color(INK));
+    ui.label(RichText::new(crate::t!("Agenti, permessi e modo in cui appare il loro lavoro.", "Agents, permissions and how their work is shown.")).font(plex(LABEL)).color(DIM));
     ui.add_space(8.0);
     let Some(mut draft) = app.dock.draft.clone() else { return };
 
-    section(ui, "controls", "Controlli dell'assistente", None, true, query, "mostra assistente pannello ragionamento pensiero", |ui| {
+    section(ui, "controls", crate::t!("Controlli dell'assistente", "Assistant controls"), None, true, query, "mostra assistente pannello ragionamento pensiero show assistant panel reasoning thinking language lingua", |ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
         ui.horizontal(|ui| {
-            w::checkbox(ui, "Mostra l'assistente", &mut draft.show);
-            w::info(ui, "Il pannello della chat a destra dei pacchetti. Si apre anche con Cmd+J.");
+            w::checkbox(ui, crate::t!("Mostra l'assistente", "Show the assistant"), &mut draft.show);
+            w::info(ui, crate::t!("Il pannello della chat a destra dei pacchetti. Si apre anche con Cmd+J.", "The chat panel to the right of the packets. It also opens with Cmd+J."));
         });
         ui.horizontal(|ui| {
-            w::checkbox(ui, "Ripiega il ragionamento del modello", &mut draft.folded);
-            w::info(ui, "Il ragionamento del modello resta chiuso sotto «Ragionamento»; un clic lo apre.");
+            w::checkbox(ui, crate::t!("Ripiega il ragionamento del modello", "Collapse the model's reasoning"), &mut draft.folded);
+            w::info(ui, crate::t!("Il ragionamento del modello resta chiuso sotto «Ragionamento»; un clic lo apre.", "The model's reasoning stays closed under «Reasoning»; a click opens it."));
+        });
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(crate::t!("Lingua", "Language")).font(plex(LABEL)));
+            let system = crate::t!("Come il sistema", "Same as the system");
+            let names = [("", system), ("it", "Italiano"), ("en", "English")];
+            let now = names.iter().find(|(id, _)| *id == draft.language).map(|(_, n)| *n).unwrap_or(system);
+            let r = w::dropdown(ui, "language", now, 200.0);
+            w::popup(&r, 200.0, false, |ui| {
+                for (id, name) in names {
+                    if w::menu_row(ui, name, draft.language == id).clicked() {
+                        draft.language = id.to_owned();
+                    }
+                }
+            });
         });
     });
 
-    section(ui, "perms", "Autorizzazioni", None, true, query, "chiedi consenti modifiche tutto permessi", |ui| {
+    section(ui, "perms", crate::t!("Autorizzazioni", "Permissions"), None, true, query, "chiedi consenti modifiche tutto permessi ask allow changes all permissions", |ui| {
         let width = ui.available_width();
         let col = ((width - 12.0) / 2.0).max(200.0);
         let two = width >= 2.0 * 200.0 + 12.0;
@@ -238,13 +252,13 @@ fn page(app: &mut App, ui: &mut Ui, query: &str, asked: &mut Asked) {
             draft.perms = p;
         }
         ui.add_space(6.0);
-        w::text(ui, "Queste impostazioni riguardano gli strumenti di Wire Orchestrator Agent (filtri, catture, file, segni). Gli strumenti propri di un agente installato (comandi, modifiche ai file) chiedono conferma a meno di «Consenti tutto»; la scelta si cambia anche dal compositore della chat.", plex(LABEL), DIM);
+        w::text(ui, crate::t!("Queste impostazioni riguardano gli strumenti di Wire Orchestrator Agent (filtri, catture, file, segni). Gli strumenti propri di un agente installato (comandi, modifiche ai file) chiedono conferma a meno di «Consenti tutto»; la scelta si cambia anche dal compositore della chat.", "These settings are about Wire Orchestrator Agent's own tools (filters, captures, files, marks). An installed agent's own tools (commands, file edits) ask for confirmation unless «Allow all» is chosen; the choice can also be changed from the chat composer."), plex(LABEL), DIM);
     });
 
     let always_n = draft.always.len();
-    section(ui, "always", "Sempre consentito", Some(always_n), false, query, "consenti sempre strumenti", |ui| {
+    section(ui, "always", crate::t!("Sempre consentito", "Always allowed"), Some(always_n), false, query, "consenti sempre strumenti always allow tools", |ui| {
         if draft.always.is_empty() {
-            w::text(ui, "Nessuna azione è ancora sempre consentita. Le risposte «Consenti sempre» date nella chat sono elencate qui.", plex(LABEL), DIM);
+            w::text(ui, crate::t!("Nessuna azione è ancora sempre consentita. Le risposte «Consenti sempre» date nella chat sono elencate qui.", "No action is always allowed yet. The «Always allow» answers given in the chat are listed here."), plex(LABEL), DIM);
         }
         let mut drop = None;
         for (k, t) in draft.always.iter().enumerate() {
@@ -253,7 +267,7 @@ fn page(app: &mut App, ui: &mut Ui, query: &str, asked: &mut Asked) {
                 ui.label(RichText::new(crate::tools::tool_label(t)).font(plex(LABEL)).color(INK));
                 ui.label(RichText::new(t).font(plex_mono(SMALL)).color(FAINT));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if w::button(ui, "Rimuovi").clicked() {
+                    if w::button(ui, crate::t!("Rimuovi", "Remove")).clicked() {
                         drop = Some(k);
                     }
                 });
@@ -267,39 +281,39 @@ fn page(app: &mut App, ui: &mut Ui, query: &str, asked: &mut Asked) {
     let current = app.dock.choice().map(|c| c.id());
     let installed: Vec<AgentKind> = crate::acp::AGENTS.iter().filter(|a| app.dock.available.contains(&a.id)).copied().collect();
     let agents_n = app.dock.api_agents.len() + installed.len();
-    section(ui, "agents", "Agenti", Some(agents_n), true, query, "agente servizio chiave modello anthropic openai lm studio ollama claude codex opencode gemini portachiavi", |ui| {
+    section(ui, "agents", crate::t!("Agenti", "Agents"), Some(agents_n), true, query, "agente servizio chiave modello anthropic openai lm studio ollama claude codex opencode gemini portachiavi agent service key model keychain", |ui| {
         ui.spacing_mut().item_spacing.y = 10.0;
         agents(app, ui, current.as_deref(), &installed, asked);
     });
 
-    section(ui, "wireshark", "Wireshark", None, false, query, "tshark wireshark percorso dumpcap editcap", |ui| {
+    section(ui, "wireshark", "Wireshark", None, false, query, "tshark wireshark percorso dumpcap editcap path", |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
         let found = app.sh.tools();
         match &found {
             Ok(t) => {
                 w::text(ui, &format!("Trovato: {} — {}", t.version, t.tshark.display()), plex(LABEL), SUCCESS);
-                w::text(ui, &format!("dumpcap: {} · editcap: {} · dftest: {}", t.dumpcap.as_ref().map(|_| "sì").unwrap_or("no"), t.editcap.as_ref().map(|_| "sì").unwrap_or("no"), t.dftest.as_ref().map(|_| "sì").unwrap_or("no")), plex(CAPTION), DIM);
+                w::text(ui, &format!("dumpcap: {} · editcap: {} · dftest: {}", t.dumpcap.as_ref().map(|_| crate::t!("sì", "yes")).unwrap_or("no"), t.editcap.as_ref().map(|_| crate::t!("sì", "yes")).unwrap_or("no"), t.dftest.as_ref().map(|_| crate::t!("sì", "yes")).unwrap_or("no")), plex(CAPTION), DIM);
             }
             Err(e) => {
                 w::text(ui, e, plex(LABEL), ERROR);
             }
         }
-        ui.label(RichText::new("Percorso di tshark (vuoto: cerca da solo)").font(plex(LABEL)).color(INK));
+        ui.label(RichText::new(crate::t!("Percorso di tshark (vuoto: cerca da solo)", "Path of tshark (empty: looks for it)")).font(plex(LABEL)).color(INK));
         ui.add(egui::TextEdit::singleline(&mut draft.tshark_path).desired_width(f32::INFINITY).font(plex(LABEL)).hint_text(RichText::new("/Applications/Wireshark.app/Contents/MacOS/tshark").color(FAINT)));
-        w::text(ui, "L'agente legge le catture con il motore di Wireshark (tshark, dumpcap, editcap). Il ponte per Wireshark (menu Strumenti › Wire Orchestrator Agent) si installa con install.sh o install.ps1.", plex(CAPTION), DIM);
+        w::text(ui, crate::t!("L'agente legge le catture con il motore di Wireshark (tshark, dumpcap, editcap). Il ponte per Wireshark (menu Strumenti › Wire Orchestrator Agent) si installa con install.sh o install.ps1.", "The agent reads captures with Wireshark's engine (tshark, dumpcap, editcap). The bridge for Wireshark (menu Tools › Wire Orchestrator Agent) is installed with install.sh or install.ps1."), plex(CAPTION), DIM);
     });
 
-    section(ui, "advanced", "Avanzate", None, false, query, "passi per turno istruzioni registro", |ui| {
+    section(ui, "advanced", crate::t!("Avanzate", "Advanced"), None, false, query, "passi per turno istruzioni registro steps per turn instructions log", |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Passi per turno").font(plex(LABEL)).color(INK));
-            ui.add(egui::DragValue::new(&mut draft.turn_limit).range(0..=200)).on_hover_text("Ogni passo è una risposta del modello. 0 = predefinito.");
+            ui.label(RichText::new(crate::t!("Passi per turno", "Steps per turn")).font(plex(LABEL)).color(INK));
+            ui.add(egui::DragValue::new(&mut draft.turn_limit).range(0..=200)).on_hover_text(crate::t!("Ogni passo è una risposta del modello. 0 = predefinito.", "Each step is one answer from the model. 0 = default."));
             ui.label(RichText::new(format!("0 = predefinito ({})", api::DEFAULT_STEPS)).font(plex(SMALL)).color(FAINT));
         });
-        ui.label(RichText::new("Istruzioni in più per l'orchestratore").font(plex(LABEL)).color(INK));
-        ui.add(egui::TextEdit::multiline(&mut draft.instructions).desired_rows(3).desired_width(f32::INFINITY).font(plex(LABEL)).hint_text(RichText::new("Per esempio: rispondi sempre con una tabella degli host.").color(FAINT)));
-        ui.label(RichText::new("Valgono dalla prossima conversazione.").font(plex(SMALL)).color(FAINT));
-        if w::button(ui, "Mostra il registro dell'agente").clicked() {
+        ui.label(RichText::new(crate::t!("Istruzioni in più per l'orchestratore", "Extra instructions for the orchestrator")).font(plex(LABEL)).color(INK));
+        ui.add(egui::TextEdit::multiline(&mut draft.instructions).desired_rows(3).desired_width(f32::INFINITY).font(plex(LABEL)).hint_text(RichText::new(crate::t!("Per esempio: rispondi sempre con una tabella degli host.", "For example: always answer with a table of the hosts.")).color(FAINT)));
+        ui.label(RichText::new(crate::t!("Valgono dalla prossima conversazione.", "They apply from the next conversation.")).font(plex(SMALL)).color(FAINT));
+        if w::button(ui, crate::t!("Mostra il registro dell'agente", "Show the agent's log")).clicked() {
             crate::chat::reveal_log();
         }
     });
@@ -310,32 +324,32 @@ fn page(app: &mut App, ui: &mut Ui, query: &str, asked: &mut Asked) {
 fn agents(app: &mut App, ui: &mut Ui, current: Option<&str>, installed: &[AgentKind], asked: &mut Asked) {
     let agents = app.dock.api_agents.clone();
     if agents.is_empty() && installed.is_empty() {
-        w::text(ui, "Nessun agente ancora: aggiungi un servizio con la tua chiave, un modello su questo computer, o installa un agente e premi «Aggiorna».", plex(LABEL), DIM);
+        w::text(ui, crate::t!("Nessun agente ancora: aggiungi un servizio con la tua chiave, un modello su questo computer, o installa un agente e premi «Aggiorna».", "No agent yet: add a service with your own key, a model on this computer, or install an agent and press «Refresh»."), plex(LABEL), DIM);
     }
     for a in &agents {
         let id = format!("api:{}", a.id);
         let on = current == Some(id.as_str());
         card(ui, |ui| {
             ui.label(RichText::new(&a.name).font(plex(13.5)).color(INK));
-            let protocol = if a.protocol == "anthropic" { "Anthropic" } else { "compatibile OpenAI" };
-            ui.label(RichText::new(format!("Dentro Wire Orchestrator Agent · {protocol} · {} · modello {}", a.url, if a.model.is_empty() { "da scegliere" } else { &a.model })).font(plex(CAPTION)).color(DIM));
+            let protocol = if a.protocol == "anthropic" { "Anthropic" } else { crate::t!("compatibile OpenAI", "OpenAI compatible") };
+            ui.label(RichText::new(crate::tf!("Dentro Wire Orchestrator Agent · {protocol} · {} · modello {}", "Inside Wire Orchestrator Agent · {protocol} · {} · model {}", a.url, if a.model.is_empty() { crate::t!("da scegliere", "to be chosen") } else { &a.model })).font(plex(CAPTION)).color(DIM));
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 if on {
-                    w::selected_button(ui, "Predefinito").on_hover_text("È l'agente che lavora nella chat");
-                } else if w::button(ui, "Predefinito").on_hover_text("Fa lavorare questo agente nella chat").clicked() {
+                    w::selected_button(ui, crate::t!("Predefinito", "Default")).on_hover_text(crate::t!("È l'agente che lavora nella chat", "It is the agent that works in the chat"));
+                } else if w::button(ui, crate::t!("Predefinito", "Default")).on_hover_text(crate::t!("Fa lavorare questo agente nella chat", "Makes this agent work in the chat")).clicked() {
                     asked.use_id = Some(id.clone());
                 }
-                if w::button(ui, "Prova").on_hover_text("Chiede al servizio i modelli che ha").clicked() {
+                if w::button(ui, crate::t!("Prova", "Check")).on_hover_text(crate::t!("Chiede al servizio i modelli che ha", "Asks the service which models it has")).clicked() {
                     asked.check = Some(a.clone());
                 }
-                if w::button(ui, "Rimuovi").clicked() {
+                if w::button(ui, crate::t!("Rimuovi", "Remove")).clicked() {
                     asked.remove = Some(a.id.clone());
                 }
                 let key = app.dock.form.keys.get(&a.id).cloned().unwrap_or_default();
-                let tone = if key == "manca la chiave" {
+                let tone = if key == crate::t!("manca la chiave", "the key is missing") {
                     w::Tone::Warning
-                } else if key.starts_with("chiave nel") {
+                } else if key.starts_with(crate::t!("chiave nel", "key in the")) {
                     w::Tone::Success
                 } else {
                     w::Tone::Neutral
@@ -350,8 +364,8 @@ fn agents(app: &mut App, ui: &mut Ui, current: Option<&str>, installed: &[AgentK
                 }
                 if !app.dock.form.models.is_empty() {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("Modello").font(plex(LABEL)).color(INK));
-                        let r = w::dropdown(ui, ("model", &a.id), if a.model.is_empty() { "Scegli il modello" } else { &a.model }, 300.0);
+                        ui.label(RichText::new(crate::t!("Modello", "Model")).font(plex(LABEL)).color(INK));
+                        let r = w::dropdown(ui, ("model", &a.id), if a.model.is_empty() { crate::t!("Scegli il modello", "Choose the model") } else { &a.model }, 300.0);
                         let models = app.dock.form.models.clone();
                         w::popup(&r, 300.0, false, |ui| {
                             ScrollArea::vertical().max_height(280.0).show(ui, |ui| {
@@ -368,18 +382,18 @@ fn agents(app: &mut App, ui: &mut Ui, current: Option<&str>, installed: &[AgentK
             if a.needs_key {
                 if app.dock.form.key_for.as_deref() == Some(a.id.as_str()) {
                     ui.horizontal(|ui| {
-                        ui.add(egui::TextEdit::singleline(&mut app.dock.form.row_key).password(true).hint_text(RichText::new("Chiave").color(FAINT)).desired_width(240.0));
-                        if w::primary_button(ui, &format!("Salva nel {}", crate::keys::place())).clicked() {
+                        ui.add(egui::TextEdit::singleline(&mut app.dock.form.row_key).password(true).hint_text(RichText::new(crate::t!("Chiave", "Key")).color(FAINT)).desired_width(240.0));
+                        if w::primary_button(ui, &crate::tf!("Salva nel {}", "Save in the {}", crate::keys::place())).clicked() {
                             asked.save_key = Some((a.id.clone(), std::mem::take(&mut app.dock.form.row_key)));
                         }
-                        if w::button(ui, "Annulla").clicked() {
+                        if w::button(ui, crate::t!("Annulla", "Cancel")).clicked() {
                             app.dock.form.key_for = None;
                             app.dock.form.row_key.clear();
                         }
                     });
                 } else {
-                    let missing = app.dock.form.keys.get(&a.id).is_some_and(|k| k == "manca la chiave");
-                    if w::small_button(ui, if missing { "Aggiungi la chiave" } else { "Cambia la chiave" }).clicked() {
+                    let missing = app.dock.form.keys.get(&a.id).is_some_and(|k| k == crate::t!("manca la chiave", "the key is missing"));
+                    if w::small_button(ui, if missing { crate::t!("Aggiungi la chiave", "Add the key") } else { crate::t!("Cambia la chiave", "Change the key") }).clicked() {
                         app.dock.form.key_for = Some(a.id.clone());
                         app.dock.form.row_key.clear();
                     }
@@ -392,12 +406,12 @@ fn agents(app: &mut App, ui: &mut Ui, current: Option<&str>, installed: &[AgentK
         let on = current == Some(id.as_str());
         card(ui, |ui| {
             ui.label(RichText::new(k.title).font(plex(13.5)).color(INK));
-            ui.label(RichText::new(format!("Installato su questo computer · accede con il tuo account ({}) · gli strumenti dell'agente arrivano come server MCP «wire»", k.login)).font(plex(CAPTION)).color(DIM));
+            ui.label(RichText::new(crate::tf!("Installato su questo computer · accede con il tuo account ({}) · gli strumenti dell'agente arrivano come server MCP «wire»", "Installed on this computer · signs in with your account ({}) · the agent's tools arrive as the MCP server «wire»", k.login)).font(plex(CAPTION)).color(DIM));
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 if on {
-                    w::selected_button(ui, "Predefinito");
-                } else if w::button(ui, "Predefinito").clicked() {
+                    w::selected_button(ui, crate::t!("Predefinito", "Default"));
+                } else if w::button(ui, crate::t!("Predefinito", "Default")).clicked() {
                     asked.use_id = Some(id.clone());
                 }
                 w::badge(ui, "installato", w::Tone::Success);
@@ -407,8 +421,8 @@ fn agents(app: &mut App, ui: &mut Ui, current: Option<&str>, installed: &[AgentK
     let missing: Vec<&str> = crate::acp::AGENTS.iter().filter(|a| !installed.iter().any(|i| i.id == a.id)).map(|a| a.title).collect();
     if !missing.is_empty() {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(format!("Non installati: {}.", missing.join(", "))).font(plex(CAPTION)).color(FAINT));
-            if w::small_button(ui, "Aggiorna").on_hover_text("Cerca di nuovo gli agenti installati").clicked() {
+            ui.label(RichText::new(crate::tf!("Non installati: {}.", "Not installed: {}.", missing.join(", "))).font(plex(CAPTION)).color(FAINT));
+            if w::small_button(ui, crate::t!("Aggiorna", "Refresh")).on_hover_text(crate::t!("Cerca di nuovo gli agenti installati", "Look again for the installed agents")).clicked() {
                 asked.refresh = true;
             }
         });
@@ -425,15 +439,15 @@ fn agents(app: &mut App, ui: &mut Ui, current: Option<&str>, installed: &[AgentK
             continue;
         }
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("Trovato su questo computer: {} ({})", p.name, if models.len() == 1 { "1 modello".to_owned() } else { format!("{} modelli", models.len()) })).font(plex(LABEL)).color(SUCCESS));
-            if w::button(ui, "Aggiungi").clicked() {
+            ui.label(RichText::new(crate::tf!("Trovato su questo computer: {} ({})", "Found on this computer: {} ({})", p.name, if models.len() == 1 { "1 modello".to_owned() } else { format!("{} modelli", models.len()) })).font(plex(LABEL)).color(SUCCESS));
+            if w::button(ui, crate::t!("Aggiungi", "Add")).clicked() {
                 let name = p.name.split(" (").next().unwrap_or(p.name).to_owned();
                 asked.add = Some(api::ApiAgent { id: api::new_id(&name, &agents), name, protocol: p.protocol.into(), url: p.url.into(), model: models[0].0.clone(), needs_key: false });
             }
         });
     }
     if !app.dock.form.open {
-        if w::button(ui, "Aggiungi agente…").clicked() {
+        if w::button(ui, crate::t!("Aggiungi agente…", "Add agent…")).clicked() {
             app.dock.form.open = true;
         }
         if app.dock.form.models_for.is_none() {
@@ -457,15 +471,15 @@ fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
 }
 
 fn add_form(app: &mut App, ui: &mut Ui, agents: &[api::ApiAgent], asked: &mut Asked) {
-    ui.label(RichText::new("Aggiungi agente").font(plex_semibold(13.5)).color(INK));
-    w::text(ui, &format!("L'orchestratore lavora dentro Wire Orchestrator Agent e parla direttamente con il servizio del modello. La chiave resta nel {}, mai nelle preferenze.", crate::keys::place()), plex(CAPTION), DIM);
+    ui.label(RichText::new(crate::t!("Aggiungi agente", "Add agent")).font(plex_semibold(13.5)).color(INK));
+    w::text(ui, &crate::tf!("L'orchestratore lavora dentro Wire Orchestrator Agent e parla direttamente con il servizio del modello. La chiave resta nel {}, mai nelle preferenze.", "The orchestrator works inside Wire Orchestrator Agent and talks directly to the model's service. The key stays in the {}, never in the preferences.", crate::keys::place()), plex(CAPTION), DIM);
     let f = &mut app.dock.form;
     let field_w = (ui.available_width() - 110.0).clamp(180.0, 360.0);
     egui::Grid::new("agent-form").num_columns(2).spacing(vec2(12.0, 8.0)).show(ui, |ui| {
         let label = |ui: &mut Ui, t: &str| {
             ui.label(RichText::new(t).font(plex(LABEL)).color(DIM));
         };
-        label(ui, "Servizio");
+        label(ui, crate::t!("Servizio", "Service"));
         let r = w::dropdown(ui, "preset", api::PRESETS[f.preset.min(api::PRESETS.len() - 1)].name, field_w);
         let mut preset = None;
         w::popup(&r, field_w, false, |ui| {
@@ -479,20 +493,20 @@ fn add_form(app: &mut App, ui: &mut Ui, agents: &[api::ApiAgent], asked: &mut As
             f.use_preset(i);
         }
         ui.end_row();
-        label(ui, "Nome");
+        label(ui, crate::t!("Nome", "Name"));
         ui.add(egui::TextEdit::singleline(&mut f.name).desired_width(field_w).font(plex(LABEL)));
         ui.end_row();
-        label(ui, "Indirizzo");
+        label(ui, crate::t!("Indirizzo", "Address"));
         ui.add(egui::TextEdit::singleline(&mut f.url).desired_width(field_w).font(plex(LABEL)).hint_text(RichText::new("https://…/v1").color(FAINT)));
         ui.end_row();
-        label(ui, "Protocollo");
-        let r = w::dropdown(ui, "protocol", if f.protocol == "anthropic" { "Anthropic (Messages)" } else { "Compatibile OpenAI (chat)" }, field_w);
+        label(ui, crate::t!("Protocollo", "Protocol"));
+        let r = w::dropdown(ui, "protocol", if f.protocol == "anthropic" { "Anthropic (Messages)" } else { crate::t!("Compatibile OpenAI (chat)", "OpenAI compatible (chat)") }, field_w);
         let mut proto = None;
         w::popup(&r, field_w, false, |ui| {
             if w::menu_row(ui, "Anthropic (Messages)", f.protocol == "anthropic").clicked() {
                 proto = Some("anthropic");
             }
-            if w::menu_row(ui, "Compatibile OpenAI (chat)", f.protocol != "anthropic").clicked() {
+            if w::menu_row(ui, crate::t!("Compatibile OpenAI (chat)", "OpenAI compatible (chat)"), f.protocol != "anthropic").clicked() {
                 proto = Some("openai");
             }
         });
@@ -500,20 +514,20 @@ fn add_form(app: &mut App, ui: &mut Ui, agents: &[api::ApiAgent], asked: &mut As
             f.protocol = p.to_owned();
         }
         ui.end_row();
-        label(ui, "Chiave");
+        label(ui, crate::t!("Chiave", "Key"));
         ui.horizontal(|ui| {
             w::checkbox(ui, "serve", &mut f.needs_key);
             if f.needs_key {
-                ui.add(egui::TextEdit::singleline(&mut f.key).password(true).desired_width((field_w - 70.0).max(100.0)).hint_text(RichText::new(format!("va nel {}", crate::keys::place())).color(FAINT)));
+                ui.add(egui::TextEdit::singleline(&mut f.key).password(true).desired_width((field_w - 70.0).max(100.0)).hint_text(RichText::new(crate::tf!("va nel {}", "goes in the {}", crate::keys::place())).color(FAINT)));
             }
         });
         ui.end_row();
-        label(ui, "Modello");
+        label(ui, crate::t!("Modello", "Model"));
         ui.horizontal(|ui| {
             let list = f.models_for.is_none() && !f.models.is_empty();
-            ui.add(egui::TextEdit::singleline(&mut f.model).desired_width(if list { field_w - 96.0 } else { field_w }).font(plex(LABEL)).hint_text(RichText::new("«Prova» li elenca").color(FAINT)));
+            ui.add(egui::TextEdit::singleline(&mut f.model).desired_width(if list { field_w - 96.0 } else { field_w }).font(plex(LABEL)).hint_text(RichText::new(crate::t!("«Prova» li elenca", "«Check» lists them")).color(FAINT)));
             if list {
-                let r = w::dropdown(ui, "form-models", "Scegli", 90.0);
+                let r = w::dropdown(ui, "form-models", crate::t!("Scegli", "Choose"), 90.0);
                 let models = f.models.clone();
                 let mut pick = None;
                 w::popup(&r, 300.0, false, |ui| {
@@ -534,17 +548,17 @@ fn add_form(app: &mut App, ui: &mut Ui, agents: &[api::ApiAgent], asked: &mut As
     });
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
-        if w::button(ui, "Prova").on_hover_text("Prova il servizio e ne elenca i modelli").clicked() {
+        if w::button(ui, crate::t!("Prova", "Check")).on_hover_text(crate::t!("Prova il servizio e ne elenca i modelli", "Checks the service and lists its models")).clicked() {
             let agent = f.agent(agents);
             let key = (!f.key.trim().is_empty()).then(|| f.key.clone());
             f.check(agent, key, None);
         }
-        if w::primary_button(ui, "Aggiungi").clicked() {
+        if w::primary_button(ui, crate::t!("Aggiungi", "Add")).clicked() {
             let agent = f.agent(agents);
             if agent.name.is_empty() || agent.url.is_empty() {
-                f.note = Some((false, "Servono un nome e l'indirizzo del servizio.".into()));
+                f.note = Some((false, crate::t!("Servono un nome e l'indirizzo del servizio.", "A name and the service's address are needed.").into()));
             } else if agent.model.is_empty() {
-                f.note = Some((false, "Scegli il modello: «Prova» li elenca.".into()));
+                f.note = Some((false, crate::t!("Scegli il modello: «Prova» li elenca.", "Choose the model: «Check» lists them.").into()));
             } else {
                 if agent.needs_key && !f.key.trim().is_empty() {
                     if let Err(e) = crate::keys::set(&agent.id, &f.key) {
@@ -555,7 +569,7 @@ fn add_form(app: &mut App, ui: &mut Ui, agents: &[api::ApiAgent], asked: &mut As
                 asked.add = Some(agent);
             }
         }
-        if w::button(ui, "Annulla").clicked() {
+        if w::button(ui, crate::t!("Annulla", "Cancel")).clicked() {
             f.open = false;
             f.key.clear();
             f.note = None;
@@ -583,7 +597,7 @@ fn act(app: &mut App, asked: Asked) {
     if let Some(a) = asked.add {
         let id = format!("api:{}", a.id);
         let first = app.dock.api_agents.is_empty();
-        app.dock.form.note = Some((true, format!("Aggiunto «{}».", a.name)));
+        app.dock.form.note = Some((true, crate::tf!("Aggiunto «{}».", "Added «{}».", a.name)));
         app.dock.form.models_for = None;
         app.dock.form.open = false;
         app.dock.api_agents.push(a);
@@ -604,7 +618,7 @@ fn act(app: &mut App, asked: Asked) {
     }
     if let Some((id, key)) = asked.save_key {
         match crate::keys::set(&id, &key) {
-            Ok(()) => app.dock.form.note = Some((true, format!("Chiave salvata nel {}.", crate::keys::place()))),
+            Ok(()) => app.dock.form.note = Some((true, crate::tf!("Chiave salvata nel {}.", "Key saved in the {}.", crate::keys::place()))),
             Err(e) => app.dock.form.note = Some((false, e)),
         }
         app.dock.form.models_for = Some(id);
@@ -633,6 +647,10 @@ fn act(app: &mut App, asked: Asked) {
         if let Some(d) = app.dock.draft.clone() {
             d.commit(&mut app.dock);
             let mut p = sh.prefs();
+            if p.language != d.language {
+                p.language = d.language.clone();
+                crate::lang::set(&p.language);
+            }
             if p.tshark_path != d.tshark_path {
                 p.tshark_path = d.tshark_path.clone();
                 drop(p);

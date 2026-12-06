@@ -1,6 +1,6 @@
 name: release
 
-# On a version tag: build the helper program (the MCP server, `installa`, `collega`) for the
+# On a version tag: build the helper program (the MCP server, `install`, `connect`) for the
 # three systems and attach it to the release, for people who have no Rust.
 # Started by hand (Actions > release > Run workflow) it builds the same archives and keeps them
 # as artifacts of the run, without touching any release: a rehearsal.

@@ -10,7 +10,7 @@
 #    main window) linked with the Rust core (libwire_orchestrator_core.a, built by cargo).
 #
 # Configure with the Wireshark and Qt that match the installed Wireshark (see
-# docs/INSTALLAZIONE.md): on macOS
+# docs/INSTALL.md): on macOS
 #   cmake -S wireshark-plugin -B build -DCMAKE_PREFIX_PATH="$PWD/.qt/6.9.3/macos" \
 #         -DWIRESHARK_INCLUDE_DIR=/opt/homebrew/include/wireshark \
 #         -DWIRESHARK_APP=/Applications/Wireshark.app

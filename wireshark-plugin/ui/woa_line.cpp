@@ -33,14 +33,14 @@ WoaHistory::WoaHistory(const WoaSend &send, QWidget *parent) : QFrame(parent), s
     auto *h = new QHBoxLayout(head);
     h->setContentsMargins(12, 0, 8, 0);
     h->setSpacing(6);
-    h->addWidget(WoaItems::label("Cronologia comandi", 13, INK, 600, false));
+    h->addWidget(WoaItems::label(WT("Cronologia comandi", "Command history"), 13, INK, 600, false));
     h->addStretch();
     auto *nw = new WoaGlyph("newchat");
-    nw->setToolTip("Nuova chat (NUOVA)");
+    nw->setToolTip(WT("Nuova chat (NUOVA)", "New chat (NEW)"));
     connect(nw, &WoaGlyph::clicked, [this] { send_(QJsonObject{{"cmd", "new"}}); });
     h->addWidget(nw);
     auto *hide = new WoaGlyph("restore");
-    hide->setToolTip("Nascondi (Esc)");
+    hide->setToolTip(WT("Nascondi (Esc)", "Hide (Esc)"));
     connect(hide, &WoaGlyph::clicked, [this] { send_(QJsonObject{{"cmd", "history"}, {"on", false}}); });
     h->addWidget(hide);
     v->addWidget(head);
@@ -79,7 +79,7 @@ void WoaHistory::apply(const QJsonObject &state)
     }
     agoLabels_.clear();
     if (items.isEmpty()) {
-        bodyLayout_->addWidget(WoaItems::label("Qui compare la conversazione con l'agente: le risposte, gli strumenti che usa e i permessi che chiede. Scrivi una domanda nella riga qui sotto, o un comando (AIUTO per l'elenco).", LABEL, DIM));
+        bodyLayout_->addWidget(WoaItems::label(WT("Qui compare la conversazione con l'agente: le risposte, gli strumenti che usa e i permessi che chiede. Scrivi una domanda nella riga qui sotto, o un comando (AIUTO per l'elenco).", "The conversation with the agent appears here: the answers, the tools it uses and the permissions it asks for. Write a question in the line below, or a command (HELP for the list)."), LABEL, DIM));
     }
     int i = 0;
     while (i < items.size()) {
@@ -139,7 +139,7 @@ WoaLine::WoaLine(const WoaSend &send, QMainWindow *window) : QToolBar("Wire Orch
     input_ = new QLineEdit;
     input_->setObjectName("woaLineEdit");
     input_->setFont(plex(13.0));
-    input_->setPlaceholderText("Chiedi all'agente o digita un comando (AIUTO)");
+    input_->setPlaceholderText(WT("Chiedi all'agente o digita un comando (AIUTO)", "Ask the agent or type a command (HELP)"));
     input_->installEventFilter(this);
     connect(input_, &QLineEdit::textEdited, [this] {
         suggPick_ = -1;
@@ -155,7 +155,7 @@ WoaLine::WoaLine(const WoaSend &send, QMainWindow *window) : QToolBar("Wire Orch
     stop_ = new QToolButton;
     stop_->setObjectName("woaLineButton");
     stop_->setFixedSize(22, 22);
-    stop_->setToolTip("Arresta l'agente (Esc). I messaggi in coda restano in coda.");
+    stop_->setToolTip(WT("Arresta l'agente (Esc). I messaggi in coda restano in coda.", "Stop the agent (Esc). Queued messages stay queued."));
     stop_->setCursor(Qt::PointingHandCursor);
     auto *stopMark = new QLabel;
     stopMark->setFixedSize(9, 9);
@@ -171,7 +171,7 @@ WoaLine::WoaLine(const WoaSend &send, QMainWindow *window) : QToolBar("Wire Orch
     chevron_->setObjectName("woaLineButton");
     chevron_->setFixedSize(22, 22);
     chevron_->setCursor(Qt::PointingHandCursor);
-    chevron_->setToolTip("Cronologia comandi: la conversazione con l'agente");
+    chevron_->setToolTip(WT("Cronologia comandi: la conversazione con l'agente", "Command history: the conversation with the agent"));
     chevGlyph_ = new WoaGlyph("chevron-up", 20, QColor(CMD_PROMPT));
     chevGlyph_->setAttribute(Qt::WA_TransparentForMouseEvents);
     auto *cl = new QHBoxLayout(chevron_);
@@ -404,23 +404,23 @@ void WoaLine::apply(const QJsonObject &state)
         }
     }
     bool busy = state.value("busy").toBool();
-    input_->setPlaceholderText(busy ? "Metti in coda un messaggio per quando l'agente avrà terminato" : "Chiedi all'agente o digita un comando (AIUTO)");
+    input_->setPlaceholderText(busy ? WT("Metti in coda un messaggio per quando l'agente avrà terminato", "Queue a message for when the agent has finished") : WT("Chiedi all'agente o digita un comando (AIUTO)", "Ask the agent or type a command (HELP)"));
     stop_->setVisible(busy);
     working_->setVisible(busy);
     if (busy) {
         QString t = state.value("turn_secs").toString();
-        working_->setText(t.isEmpty() ? "Avvio…" : "Sta pensando da " + t);
+        working_->setText(t.isEmpty() ? WT("Avvio…", "Starting…") : WT("Sta pensando da ", "Thinking for ") + t);
     }
     bool open = state.value("history_open").toBool();
     bool waiting = state.value("waiting_answer").toBool();
     bool unseen = state.value("unseen").toBool();
     chevGlyph_->setName(open ? "chevron-down" : "chevron-up");
     chevGlyph_->setInk(QColor((waiting || unseen) ? CMD_ACCENT : CMD_PROMPT));
-    chevron_->setToolTip(open ? "Nascondi la cronologia comandi (Esc)" : "Cronologia comandi: la conversazione con l'agente");
+    chevron_->setToolTip(open ? WT("Nascondi la cronologia comandi (Esc)", "Hide the command history (Esc)") : WT("Cronologia comandi: la conversazione con l'agente", "Command history: the conversation with the agent"));
     dot_->setVisible(unseen || waiting);
     bool shown = state.value("open").toBool();
     QString key = QKeySequence("Ctrl+J").toString(QKeySequence::NativeText);
-    panel_->setToolTip((shown ? "Nascondi il pannello dell'assistente (" : "Mostra il pannello dell'assistente (") + key + ")");
+    panel_->setToolTip((shown ? WT("Nascondi il pannello dell'assistente (", "Hide the assistant's panel (") : WT("Mostra il pannello dell'assistente (", "Show the assistant's panel (")) + key + ")");
     panelGlyph_->setInk(QColor(shown ? CMD_PROMPT : CMD_ACCENT));
     if (open != history_->isVisible()) {
         history_->setVisible(open);

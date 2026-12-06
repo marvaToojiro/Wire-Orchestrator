@@ -20,6 +20,7 @@ pub mod engine;
 pub mod ffi;
 pub mod keys;
 pub mod kit;
+pub mod lang;
 pub mod redact;
 pub mod state;
 pub mod tools;

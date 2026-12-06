@@ -1,62 +1,68 @@
-# Contribuire
+# Contributing
 
-Grazie per l'interesse. Qualche regola, poche e semplici.
+Thanks for your interest. A few rules, short and simple.
 
-## Prima di cominciare
+## Before you start
 
-- Per un difetto o una proposta apri una segnalazione e descrivi che cosa succede, che cosa ti
-  aspettavi e su quale sistema (Wireshark, sistema operativo, motore).
-- Per un problema di sicurezza segui `SECURITY.md`, non una segnalazione pubblica.
-- Non allegare catture con dati di altre persone: usa `tests/sample.pcapng` o una cattura
-  costruita apposta (`text2pcap`).
+- For a defect or a proposal open an issue and describe what happens, what you expected and
+  on which system (Wireshark, operating system, engine).
+- For a security problem follow `SECURITY.md`, not a public issue.
+- Do not attach captures with other people's data: use `tests/sample.pcapng` or a capture
+  built on purpose (`text2pcap`).
 
-## Costruire e provare
+## Building and testing
 
 ```sh
-cargo test                                       # il nucleo: deve passare per intero
-cargo build --release --no-default-features      # il nucleo dentro il pannello
-cargo build --release                            # il programma di aiuto
-cmake -S wireshark-plugin -B build …             # il plugin: vedi docs/INSTALLAZIONE.md
+cargo test                                       # the core: it must pass in full
+cargo build --release --no-default-features      # the core inside the panel
+cargo build --release                            # the helper program
+cmake -S wireshark-plugin -B build …             # the plugin: see docs/INSTALL.md
 ```
 
-Per provare il plugin non installarlo nel tuo profilo: usa una HOME usa e getta, come fa
-`checks/wireshark/run-isolated.sh`.
+To try the plugin do not install it in your own profile: use a throw-away HOME, as
+`checks/wireshark/run-isolated.sh` does.
 
-## Regole del codice
+## Code rules
 
-- Il plugin (`wireshark-plugin/plugin.c`) usa solo l'API pubblica di Wireshark. Dove il pannello
-  usa nomi interni della finestra (`woa_host.cpp`), il nome va aggiunto anche al controllo
-  `caps()`, così la sua assenza viene dichiarata.
-- I testi per la persona sono in italiano, semplici e diretti. I commenti del codice in inglese.
-- Ogni correzione di comportamento o di sicurezza ha una prova che fallisce senza la correzione.
-- Uno strumento che cambia la finestra o scrive un file passa dai permessi
-  (`tools::needs_permission`). Tutto ciò che legge contenuto dei pacchetti passa
-  dall'oscuramento (`src/redact.rs`).
-- Ogni file nuovo comincia con la riga `SPDX-License-Identifier: GPL-2.0-or-later`.
-- Una dipendenza nuova deve avere una licenza compatibile con la GPL e va aggiunta a
-  `THIRD-PARTY.md`. Il nucleo dentro il pannello resta con poche dipendenze.
+- The plugin (`wireshark-plugin/plugin.c`) uses only Wireshark's public API. Where the panel
+  uses internal names of the window (`woa_host.cpp`), the name must also be added to the
+  `caps()` check, so that its absence is declared.
+- Languages. Code comments are in English. Everything the model reads (skills, commands, sub
+  agents, tool descriptions and results, the system prompt) is in English. Everything the
+  person reads (panel, messages, errors) exists in Italian and English, plain and direct:
+  `crate::t!("it", "en")` and `crate::tf!("it {}", "en {}", …)` in Rust, `WT("it", "en")` in
+  the Qt panel. The language follows the «Language» setting, else the language Wireshark or
+  the system runs in.
+- Every behaviour or security fix has a test that fails without the fix.
+- A tool that changes the window or writes a file goes through the permissions
+  (`tools::needs_permission`). Everything that reads packet content goes through the hiding
+  of secrets (`src/redact.rs`).
+- Every new file starts with the line `SPDX-License-Identifier: GPL-2.0-or-later`.
+- A new dependency must have a GPL-compatible licence and must be added to `THIRD-PARTY.md`.
+  The core inside the panel keeps few dependencies.
 
-## Aggiungere o cambiare una skill
+## Adding or changing a skill
 
-Una skill è una cartella `skills/<nome>/SKILL.md` (nome minuscolo con trattini, uguale al campo
-`name`). Il formato è quello delle altre: `description` tra virgolette che dice che cosa fa e
-quando usarla, poi «Quando usarla», «Procedura» (passi che nominano gli strumenti `wire_*`),
-«Filtri e campi», «Come leggere i risultati», «Falsi positivi e limiti», «Fonti».
+A skill is a folder `skills/<name>/SKILL.md` (lowercase name with hyphens, equal to the `name`
+field), written in English. The format is that of the others: a quoted `description` saying
+what it does and when to use it, then «When to use it», «Procedure» (steps naming the
+`wire_*` tools), «Filters and fields», «Reading the results», «False positives and limits»,
+«Sources».
 
-- Scrivi con parole tue e cita le fonti come indirizzi: niente testo copiato.
-- `cargo test` controlla che la skill nomini solo strumenti e argomenti che esistono e che ogni
-  filtro e campo tra accenti gravi sia accettato dal Wireshark installato.
-- Una skill non chiede mai di leggere o riportare il valore di una password o di un token.
-- Taglio difensivo: analisi della propria rete o di una rete su cui si è autorizzati.
+- Write in your own words and cite the sources as addresses: no copied text.
+- `cargo test` checks that the skill names only tools and arguments that exist and that every
+  filter and field between backticks is accepted by the installed Wireshark.
+- A skill never asks to read or report the value of a password or a token.
+- Defensive angle: analysis of your own network or of a network you are authorised on.
 
-I comandi sono i file `commands/<nome>.md`. La squadra dei sub agent sta in `src/kit.rs`: dopo
-una modifica riscrivi `agents/*.md` con `WOA_WRITE=1 cargo test`. La cattura di prova
-`tests/scenario.pcap` si rigenera con `python3 tests/make_scenario.py`.
+The commands are the files `commands/<name>.md`. The team of sub agents lives in `src/kit.rs`:
+after a change rewrite `agents/*.md` with `WOA_WRITE=1 cargo test`. The test capture
+`tests/scenario.pcap` is regenerated with `python3 tests/make_scenario.py`.
 
-## Licenza dei contributi
+## Licence of contributions
 
-Il progetto è distribuito con la GNU General Public License, versione 2 o successiva. Mandando
-un contributo dichiari di averne il diritto e accetti che sia distribuito con la stessa licenza.
-Firma i commit con `git commit -s` (Developer Certificate of Origin,
-<https://developercertificate.org>). Non copiare codice da Wireshark o da altri progetti senza
-indicarne la provenienza e la licenza.
+The project is distributed under the GNU General Public License, version 2 or later. By
+sending a contribution you state that you have the right to do so and accept that it is
+distributed under the same licence. Sign your commits with `git commit -s` (Developer
+Certificate of Origin, <https://developercertificate.org>). Do not copy code from Wireshark
+or other projects without stating its origin and licence.

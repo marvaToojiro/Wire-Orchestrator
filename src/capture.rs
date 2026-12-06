@@ -54,7 +54,7 @@ impl Capture {
 
 /// Start dumpcap on `opts.iface`; the store is reloaded from the file as packets arrive.
 pub fn start(tools: &Tools, opts: Options, store: Arc<Mutex<crate::state::Store>>, wake: Arc<dyn Fn() + Send + Sync>) -> Result<Capture, String> {
-    let dumpcap = tools.dumpcap.clone().ok_or("Non trovo dumpcap accanto a tshark: serve per catturare dal vivo.")?;
+    let dumpcap = tools.dumpcap.clone().ok_or(crate::t!("Non trovo dumpcap accanto a tshark: serve per catturare dal vivo.", "I cannot find dumpcap next to tshark: it is needed to capture live."))?;
     let file = std::env::temp_dir().join(format!("wire-orchestrator-live-{}-{}.pcapng", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)));
     let mut cmd = Command::new(&dumpcap);
     cmd.arg("-i").arg(&opts.iface).arg("-w").arg(&file).arg("-q");
@@ -85,7 +85,7 @@ pub fn start(tools: &Tools, opts: Options, store: Arc<Mutex<crate::state::Store>
         }
         running.store(false, Ordering::Relaxed);
         let err = crate::tshark::clean_stderr(&err);
-        return Err(if err.is_empty() { format!("dumpcap si è fermato subito ({status}).") } else { format!("dumpcap non riesce a catturare: {}", err.lines().last().unwrap_or("").trim()) });
+        return Err(if err.is_empty() { crate::tf!("dumpcap si è fermato subito ({status}).", "dumpcap stopped at once ({status}).") } else { format!("dumpcap non riesce a catturare: {}", err.lines().last().unwrap_or("").trim()) });
     }
     let cap = Capture { opts: opts.clone(), started: Instant::now(), file: file.clone(), child: child.clone(), running: running.clone() };
     // The reader: new packets every second, until dumpcap ends or the capture is stopped.
@@ -121,7 +121,7 @@ pub fn start(tools: &Tools, opts: Options, store: Arc<Mutex<crate::state::Store>
                 let mut st = store.lock().unwrap_or_else(|e| e.into_inner());
                 if st.file.as_deref() == Some(file.as_path()) {
                     st.capturing = false;
-                    st.capture_note = "La cattura si è fermata da sola.".into();
+                    st.capture_note = crate::t!("La cattura si è fermata da sola.", "The capture stopped by itself.").into();
                     st.generation += 1;
                 }
                 drop(st);
