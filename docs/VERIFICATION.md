@@ -374,3 +374,6 @@ the model's words are scripted and say what the capture really contains.
 Not tested: the Italian panel inside Wireshark after this change (only the automatic tests,
 which run in Italian), the click on the language selector in Preferences, the preview window
 of the full build, Wireshark 4.6 (not installed on the test machine), Linux and Windows.
+
+Release `v1.0.3`: carries the two languages of section 11. The helper program in the archives
+speaks English or Italian; the panel's plugin is still built from the code.

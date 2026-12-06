@@ -1,7 +1,7 @@
 {
   "name": "wire",
   "displayName": "Wire Orchestrator Agent",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Connects the session to Wireshark: wire_* tools to capture, filter and read packets, capture-analysis skills, commands and read-only sub agents.",
   "author": { "name": "Wire Orchestrator Agent" },
   "homepage": "https://github.com/marvaToojiro/Wire-Orchestrator",

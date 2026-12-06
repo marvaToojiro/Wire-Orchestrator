@@ -2880,7 +2880,7 @@ dependencies = [
 
 [[package]]
 name = "wire-orchestrator-agent"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "eframe",
  "egui",
