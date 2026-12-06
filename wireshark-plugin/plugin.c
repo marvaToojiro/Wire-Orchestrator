@@ -46,7 +46,7 @@
 #endif
 
 #ifndef WOA_VERSION
-#define WOA_VERSION "1.0.1"
+#define WOA_VERSION "1.0.2"
 #endif
 
 WS_DLL_PUBLIC_DEF const char plugin_version[] = WOA_VERSION;

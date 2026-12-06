@@ -340,3 +340,6 @@ quelli vecchi e all'avvio successivo macOS chiudeva Wireshark con «Code Signatu
 Ora lo script toglie i file prima di copiarli. Provato: due installazioni di seguito in una
 cartella di prova danno ogni volta un file nuovo; dopo la riscrittura dei file Wireshark 5.0
 è ripartito con il pannello. Non provato di nuovo: la reinstallazione con Wireshark aperto.
+
+Rilascio `v1.0.2`: porta nel codice del rilascio lo script di installazione corretto. Il
+programma di aiuto negli archivi cambia solo nel numero di versione.

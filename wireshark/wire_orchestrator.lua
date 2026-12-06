@@ -13,7 +13,7 @@
 -- Installed by install.sh (macOS/Linux) or install.ps1 (Windows) into the personal Lua plugin
 -- folder, next to agent_path.txt (where the agent's program is). Loads in tshark too, quietly.
 
-local VERSION = "1.0.1"
+local VERSION = "1.0.2"
 local MAX_PACKETS = 200000
 local MENU = "Wire Orchestrator Agent"
 
